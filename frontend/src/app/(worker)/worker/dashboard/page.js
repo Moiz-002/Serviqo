@@ -1,99 +1,246 @@
 'use client';
 
-import React, { useCallback, useState, useEffect } from 'react';
-import {
-  Briefcase,
-  CheckCircle,
-  Clock,
-  Star,
-  TrendingUp,
-  ChevronRight,
-  AlertCircle,
-  MapPin,
-  Tag,
-  X,
-  Send,
-  MessageSquare,
-  Upload,
-  FileText,
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Bot,
+  Briefcase,
+  Camera,
+  CheckCircle2,
+  Circle,
+  Clock,
+  FileText,
+  Image as ImageIcon,
+  Lightbulb,
+  MapPin,
+  Send,
+  Star,
+  Upload,
+  Wrench,
+} from 'lucide-react';
 import * as api from '@/lib/api';
 import { getRealtimeSocket } from '@/lib/realtime';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import DisputeButton from '@/components/disputes/DisputeButton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { DashboardSkeleton, InlineLoadError } from '@/components/ui/LoadingStates';
+import Button from '@/components/ui/Button';
+import Sheet from '@/components/ui/Sheet';
+import BidForm from '@/components/worker/BidForm';
+import ListenButton from '@/components/a11y/ListenButton';
+import { OPEN_ASSISTANT_EVENT } from '@/components/assistant/AssistantWidget';
+import { CategoryIcon } from '@/config/job-category-icons';
+import AutoText from '@/components/i18n/AutoText';
 
-const StatCard = ({ icon: Icon, label, value, trend, colorClass }) => (
-  <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm">
-    <div className="flex items-start justify-between">
-      <div className={`p-3 rounded-xl ${colorClass}`}>
-        <Icon className="w-6 h-6" />
+const STATUS_STYLES = {
+  accepted: 'bg-green-50 text-green-800',
+  rejected: 'bg-red-50 text-red-800',
+  withdrawn: 'bg-neutral-75 text-neutral-700',
+  pending: 'bg-yellow-50 text-yellow-800',
+};
+
+function Stat({ icon: Icon, label, value }) {
+  return (
+    <div className="flex items-center gap-4 rounded-3xl border border-neutral-200 bg-white p-4 sm:p-5">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-800">
+        <Icon className="h-6 w-6" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="t-body-sm text-neutral-600">{label}</p>
+        <p className="font-latin text-2xl font-bold">{value}</p>
       </div>
-      {trend && (
-        <div className="flex items-center gap-1 text-accent-600 text-sm font-medium">
-          <TrendingUp className="w-4 h-4" />
-          {trend}
+    </div>
+  );
+}
+
+function NextSteps({ worker, bids }) {
+  const { t } = useLanguage();
+  const uploaded = Boolean(worker?.cnicFront) && !worker?.cnicRejectionReason;
+  const steps = [
+    worker?.cnicVerified
+      ? { key: 'cnic', done: true, title: t('worker.dashboard.nextSteps.cnic') }
+      : uploaded
+        ? { key: 'review', done: false, waiting: true, title: t('worker.dashboard.nextSteps.review'), body: t('worker.dashboard.nextSteps.reviewBody') }
+        : { key: 'cnic', done: false, title: t('worker.dashboard.nextSteps.cnic'), body: t('worker.dashboard.nextSteps.cnicBody'), href: '#verify' },
+    { key: 'photo', done: Boolean(worker?.profilePicture), title: t('worker.dashboard.nextSteps.photo'), body: t('worker.dashboard.nextSteps.photoBody'), href: '/worker/profile', Icon: Camera },
+    { key: 'skills', done: (worker?.skills?.length || 0) > 0, title: t('worker.dashboard.nextSteps.skills'), body: t('worker.dashboard.nextSteps.skillsBody'), href: '/worker/skills', Icon: Wrench },
+    { key: 'portfolio', done: (worker?.portfolio?.length || 0) > 0, title: t('worker.dashboard.nextSteps.portfolio'), body: t('worker.dashboard.nextSteps.portfolioBody'), href: '/worker/portfolio', Icon: ImageIcon },
+    { key: 'firstBid', done: bids.length > 0, title: t('worker.dashboard.nextSteps.firstBid'), body: t('worker.dashboard.nextSteps.firstBidBody'), href: '#jobs', Icon: Send },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  const percent = Math.round((done / steps.length) * 100);
+
+  if (done === steps.length) {
+    return (
+      <section className="flex items-center gap-3 rounded-3xl bg-green-50 p-5 font-bold text-green-800">
+        <BadgeCheck className="h-6 w-6 shrink-0" aria-hidden="true" /> {t('worker.dashboard.nextSteps.doneAll')}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="next-steps-h" className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 id="next-steps-h" className="t-heading-md">{t('worker.dashboard.nextSteps.title')}</h2>
+        <p className="font-bold text-green-800">{t('worker.dashboard.nextSteps.body', { done, total: steps.length })}</p>
+      </div>
+      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-green-50" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={t('worker.dashboard.nextSteps.title')}>
+        <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${percent}%` }} />
+      </div>
+      <ol className="mt-5 grid gap-2 md:grid-cols-2">
+        {steps.map((step) => {
+          const content = (
+            <>
+              {step.done ? (
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-green-600" aria-hidden="true" />
+              ) : step.waiting ? (
+                <Clock className="h-6 w-6 shrink-0 text-yellow-700" aria-hidden="true" />
+              ) : (
+                <Circle className="h-6 w-6 shrink-0 text-neutral-300" aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className={`block font-bold ${step.done ? 'text-neutral-500 line-through' : ''}`}>{step.title}</span>
+                {!step.done && step.body && <span className="t-body-sm block text-neutral-600">{step.body}</span>}
+              </span>
+              {!step.done && step.href && <ArrowRight className="h-5 w-5 shrink-0 text-green-800" aria-hidden="true" />}
+              <span className="sr-only">{step.done ? '✓' : ''}</span>
+            </>
+          );
+          const cls = 'flex min-h-16 items-center gap-3 rounded-2xl px-3 py-2';
+          return (
+            <li key={step.key}>
+              {!step.done && step.href ? (
+                <Link href={step.href} className={`${cls} hover:bg-green-50`}>{content}</Link>
+              ) : (
+                <div className={cls}>{content}</div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function VerifyCard({ worker, onUploaded }) {
+  const { t } = useLanguage();
+  const { push: toast } = useToast();
+  const [files, setFiles] = useState({ front: null, back: null });
+  const [busy, setBusy] = useState(false);
+
+  if (worker?.cnicVerified) return null;
+  const rejected = Boolean(worker?.cnicRejectionReason);
+  const inReview = Boolean(worker?.cnicFront) && !rejected;
+
+  const upload = async () => {
+    if (!files.front || !files.back) return;
+    const form = new FormData();
+    form.append('cnicFront', files.front);
+    form.append('cnicBack', files.back);
+    setBusy(true);
+    try {
+      const data = await api.uploadCnic(form);
+      onUploaded(data.user || {});
+      setFiles({ front: null, back: null });
+      toast(t('worker.dashboard.verify.uploaded'), 'success');
+    } catch (error) {
+      toast(error.message || t('worker.dashboard.verify.uploadError'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section id="verify" aria-labelledby="verify-h" className="scroll-mt-24 rounded-3xl border-2 border-yellow-100 bg-yellow-50 p-5 sm:p-7">
+      <div className="flex items-start gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-yellow-800">
+          {inReview ? <Clock className="h-6 w-6" aria-hidden="true" /> : <FileText className="h-6 w-6" aria-hidden="true" />}
+        </span>
+        <div>
+          <p className="font-bold text-yellow-800">{t('worker.dashboard.verify.eyebrow')}</p>
+          <h2 id="verify-h" className="t-heading-md mt-0.5">
+            {rejected ? t('worker.dashboard.verify.fixTitle') : inReview ? t('worker.dashboard.verify.reviewTitle') : t('worker.dashboard.verify.needTitle')}
+          </h2>
+          <p className="mt-1 max-w-3xl text-neutral-700">
+            {rejected ? worker.cnicRejectionReason : inReview ? t('worker.dashboard.verify.reviewBody') : t('worker.dashboard.verify.needBody')}
+          </p>
+        </div>
+      </div>
+
+      {!inReview && (
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+          {['front', 'back'].map((side) => (
+            <div key={side}>
+              <span className="t-label mb-2 block">{t(`worker.dashboard.verify.${side}`)}</span>
+              <label
+                htmlFor={`cnic-${side}`}
+                className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed bg-white px-4 py-3 transition-colors focus-within:border-green-800 hover:border-green-500 ${
+                  files[side] ? 'border-green-500' : 'border-neutral-300'
+                }`}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-800">
+                  {files[side] ? <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> : <Camera className="h-5 w-5" aria-hidden="true" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-bold">{files[side]?.name || t('worker.dashboard.verify.choose')}</span>
+                  <span className="t-body-sm block text-neutral-600">{t('worker.dashboard.verify.hint')}</span>
+                </span>
+                <input
+                  id={`cnic-${side}`}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(event) => setFiles((current) => ({ ...current, [side]: event.target.files?.[0] || null }))}
+                />
+              </label>
+            </div>
+          ))}
+          <Button onClick={upload} isLoading={busy} disabled={!files.front || !files.back} icon={Upload} className="!h-16">
+            {t('worker.dashboard.verify.upload')}
+          </Button>
         </div>
       )}
-    </div>
-    <div className="mt-4">
-      <p className="text-sm text-neutral-500 font-medium">{label}</p>
-      <h3 className="text-2xl font-bold text-neutral-900 mt-1">{value}</h3>
-    </div>
-  </div>
-);
+    </section>
+  );
+}
 
 export default function WorkerDashboard() {
+  const { t, tCategory, tCity, tBudget, tUrgency, tStatus, formatMoney } = useLanguage();
   const [worker, setWorker] = useState(null);
   const [bids, setBids] = useState([]);
   const [openJobs, setOpenJobs] = useState([]);
-  const [bidModal, setBidModal] = useState(null);
-  const [bidForm, setBidForm] = useState({ amount: '', proposal: '', estimatedDays: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [bidError, setBidError] = useState('');
-  const [bidSuccess, setBidSuccess] = useState('');
-  const [documentFiles, setDocumentFiles] = useState({ front: null, back: null });
+  const [bidJob, setBidJob] = useState(null);
+  const [disputes, setDisputes] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const { push: showToast } = useToast();
 
   const loadDashboard = useCallback(async () => {
     setIsLoading(true);
     setLoadError('');
-    const [workerResult, bidsResult, jobsResult] = await Promise.allSettled([
-      api.getMe(),
-      api.getMyBids(),
-      api.getJobs(),
-    ]);
-
-    if (workerResult.status === 'fulfilled') {
-      const data = workerResult.value;
-      setWorker(data.user || data);
-    }
+    const [workerResult, bidsResult, jobsResult] = await Promise.allSettled([api.getMe(), api.getMyBids(), api.getJobs()]);
+    if (workerResult.status === 'fulfilled') setWorker(workerResult.value.user || workerResult.value);
     if (bidsResult.status === 'fulfilled') setBids(bidsResult.value.bids || []);
     if (jobsResult.status === 'fulfilled') setOpenJobs(jobsResult.value.jobs || []);
-
-    const failures = [
-      workerResult.status === 'rejected' && 'profile',
-      bidsResult.status === 'rejected' && 'proposals',
-      jobsResult.status === 'rejected' && 'available jobs',
-    ].filter(Boolean);
-    if (failures.length) {
-      setLoadError(`Some dashboard data could not be loaded (${failures.join(', ')}). Check your connection and try again.`);
+    if (bidsResult.status === 'fulfilled' && (bidsResult.value.bids || []).some((b) => b.status === 'accepted')) {
+      api.getMyDisputes().then((data) => setDisputes(data.disputes || [])).catch(() => {});
     }
+    if ([workerResult, bidsResult, jobsResult].some((r) => r.status === 'rejected')) setLoadError(t('worker.dashboard.loadError'));
     setIsLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
+    // Initial load; state updates happen after the network calls resolve.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadDashboard();
     const socket = getRealtimeSocket();
     const onDecision = ({ bidId, status }) => {
-      setBids((current) => current.map((bid) => (
-        String(bid._id) === String(bidId) ? { ...bid, status } : bid
-      )));
+      setBids((current) => current.map((bid) => (String(bid._id) === String(bidId) ? { ...bid, status } : bid)));
     };
     const onVerification = ({ status, reason }) => {
-      setWorker((current) => current ? { ...current, cnicVerified: status === 'approved', cnicRejectionReason: reason || '' } : current);
+      setWorker((current) => (current ? { ...current, cnicVerified: status === 'approved', cnicRejectionReason: reason || '' } : current));
     };
     socket.on('bid:decision', onDecision);
     socket.on('worker:verification', onVerification);
@@ -101,422 +248,206 @@ export default function WorkerDashboard() {
       socket.off('bid:decision', onDecision);
       socket.off('worker:verification', onVerification);
     };
-  }, [loadDashboard]);
-
-  const firstName = worker?.name?.split(' ')[0] || 'there';
-
-  const alreadyBid = (jobId) => bids.some((b) => b.job?._id === jobId || b.job === jobId);
-
-  const openBidModal = (job) => {
-    setBidModal(job);
-    setBidForm({ amount: '', proposal: '', estimatedDays: '' });
-    setBidError('');
-    setBidSuccess('');
-  };
-
-  const handleBidSubmit = async () => {
-    if (!worker?.cnicVerified) {
-      setBidError('Your worker documents must be approved before you can submit bids.');
-      return;
-    }
-    const amount = Number(bidForm.amount);
-    const proposal = bidForm.proposal.trim();
-    const estimatedDays = bidForm.estimatedDays ? Number(bidForm.estimatedDays) : undefined;
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setBidError('Enter a bid amount greater than zero.');
-      return;
-    }
-    if (proposal.length < 10) {
-      setBidError('Your proposal must be at least 10 characters.');
-      return;
-    }
-    if (estimatedDays !== undefined && (!Number.isInteger(estimatedDays) || estimatedDays <= 0)) {
-      setBidError('Estimated days must be a positive whole number.');
-      return;
-    }
-    setIsSubmitting(true);
-    setBidError('');
-    try {
-      await api.submitBid({
-        jobId: bidModal._id,
-        amount,
-        proposal,
-        estimatedDays,
-      });
-      setBidSuccess('Bid submitted successfully!');
-      showToast('Your bid was sent successfully.', 'success');
-      api.getMyBids().then((data) => setBids(data.bids || [])).catch(() => {});
-      setTimeout(() => setBidModal(null), 1500);
-    } catch (err) {
-      setBidError(err.message || 'Failed to submit bid.');
-      showToast(err.message || 'Failed to submit bid.', 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDocumentUpload = async () => {
-    if (!documentFiles.front && !documentFiles.back) return;
-    const formData = new FormData();
-    if (documentFiles.front) formData.append('cnicFront', documentFiles.front);
-    if (documentFiles.back) formData.append('cnicBack', documentFiles.back);
-    try {
-      const data = await api.uploadCnic(formData);
-      setWorker((current) => ({
-        ...current,
-        ...(data.user || {}),
-        cnicVerified: false,
-        cnicRejectionReason: '',
-      }));
-      setDocumentFiles({ front: null, back: null });
-      showToast('Documents submitted. The platform team will verify them within 1 working day.', 'success');
-    } catch (error) {
-      showToast(error.message || 'Unable to upload documents.', 'error');
-    }
-  };
+    // Load once; translations changing should not refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (isLoading) return <DashboardSkeleton />;
 
+  const verified = Boolean(worker?.cnicVerified);
+  const firstName = worker?.name?.split(' ')[0] || '';
+  const alreadyBid = (jobId) => bids.some((b) => b.job?._id === jobId || b.job === jobId);
+  const hiredBids = bids.filter((b) => b.status === 'accepted' && b.job && typeof b.job === 'object');
+  const refreshBids = () => api.getMyBids().then((data) => setBids(data.bids || [])).catch(() => {});
+
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
+    <div className="mx-auto max-w-7xl space-y-6 lg:space-y-8">
       {loadError && <InlineLoadError message={loadError} onRetry={loadDashboard} />}
-      {/* Welcome Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-neutral-900">
-            Welcome back, {firstName}!
-          </h1>
-          <p className="text-neutral-500 mt-1">Here&apos;s what&apos;s happening with your profile today.</p>
+          <h1 className="t-heading-xl">{t('worker.dashboard.greeting', { name: firstName })}</h1>
+          <p className="t-body-lg mt-1 text-neutral-600">{t('worker.dashboard.subtitle')}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Link href="/worker/messages" className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary-subtle px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-primary/10">
-            <MessageSquare className="h-4 w-4" />
-            Messages
-          </Link>
-          <Link href="/worker/profile" className="px-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-medium hover:bg-neutral-50 transition-colors">
-            View Profile
-          </Link>
-        </div>
+        <Button href="/jobs" variant="leaf" size="lg" icon={Briefcase}>{t('worker.nav.jobs')}</Button>
+      </header>
+
+      <VerifyCard
+        worker={worker}
+        onUploaded={(user) => setWorker((current) => ({ ...current, ...user, cnicVerified: false, cnicRejectionReason: '' }))}
+      />
+
+      <NextSteps worker={worker} bids={bids} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Stat icon={BadgeCheck} label={t('worker.dashboard.stats.completed')} value={worker?.completedJobs || 0} />
+        <Stat icon={Star} label={t('worker.dashboard.stats.rating')} value={worker?.rating ? Number(worker.rating).toFixed(1) : '—'} />
+        <Stat icon={Clock} label={t('worker.dashboard.stats.response')} value={worker?.responseTime || '—'} />
+        <Stat icon={Send} label={t('worker.dashboard.stats.activeBids')} value={bids.filter((b) => b.status === 'pending').length} />
       </div>
 
-      {!worker?.cnicVerified && (
-        <section className="overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-cyan-50 shadow-sm">
-          <div className="border-b border-amber-100 px-5 py-5 sm:px-7">
-            <div className="flex items-start gap-3">
-              <div className="rounded-2xl bg-amber-100 p-3 text-amber-700">
-                <FileText className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-amber-700">Worker verification</p>
-                <h2 className="mt-1 text-lg font-black text-neutral-900">
-                  {worker?.cnicRejectionReason ? 'Update the requested documents' : worker?.cnicFront ? 'Documents submitted for review' : 'Verification required before bidding'}
-                </h2>
-                <p className="mt-1 max-w-3xl text-sm leading-6 text-neutral-600">
-                  {worker?.cnicRejectionReason || (worker?.cnicFront
-                    ? 'Your documents have been submitted. The Serviqo platform team will verify them within the next 1 working day.'
-                    : 'Upload clear images of both sides of your CNIC. The Serviqo platform team will review them before you can submit bids.')}
-                </p>
-              </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <div className="space-y-6 lg:col-span-2">
+          {/* Jobs for you */}
+          <section id="jobs" aria-labelledby="jobs-h" className="scroll-mt-24 rounded-3xl border border-neutral-200 bg-white">
+            <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-5 py-4 sm:px-7">
+              <h2 id="jobs-h" className="t-heading-md">{t('worker.dashboard.jobs.title')}</h2>
+              <span className="rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">{t('worker.dashboard.jobs.count', { count: openJobs.length })}</span>
             </div>
-          </div>
-          {worker?.cnicFront && !worker?.cnicRejectionReason ? (
-            <div className="flex items-center gap-3 px-5 pb-6 text-sm font-bold text-amber-800 sm:px-7">
-              <Clock className="h-5 w-5 shrink-0" />
-              Under review — bidding will unlock after platform approval.
-            </div>
-          ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-            {[
-              { side: 'front', label: 'CNIC front side' },
-              { side: 'back', label: 'CNIC back side' },
-            ].map(({ side, label }) => (
-              <label key={side} htmlFor={`cnic-${side}`} className="group cursor-pointer">
-                <span className="mb-2 block text-xs font-black uppercase tracking-wider text-neutral-500">{label}</span>
-                <span className="flex min-h-16 items-center gap-3 rounded-2xl border border-dashed border-neutral-300 bg-white px-4 py-3 transition-colors group-hover:border-primary group-hover:bg-primary-subtle">
-                  <span className="rounded-xl bg-primary-subtle p-2 text-primary"><Upload className="h-4 w-4" /></span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-neutral-800">{documentFiles[side]?.name || 'Choose an image'}</span>
-                    <span className="block text-xs text-neutral-500">JPG or PNG, up to 5 MB</span>
-                  </span>
-                </span>
-                <input id={`cnic-${side}`} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setDocumentFiles((current) => ({ ...current, [side]: event.target.files?.[0] || null }))} />
-              </label>
-            ))}
-            <button type="button" onClick={handleDocumentUpload} disabled={!documentFiles.front && !documentFiles.back} className="inline-flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
-              <Upload className="h-4 w-4" />
-              Upload for review
-            </button>
-          </div>
-          )}
-        </section>
-      )}
+            {openJobs.length ? (
+              <ul className="divide-y divide-neutral-200">
+                {openJobs.map((job) => {
+                  const sent = alreadyBid(job._id);
+                  return (
+                    <li key={job._id} className="px-5 py-5 sm:px-7">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-sm font-bold text-green-800">
+                          <CategoryIcon category={job.category} className="h-4 w-4" aria-hidden="true" /> {tCategory(job.category)}
+                        </span>
+                        {job.urgency && <span className="rounded-full bg-neutral-75 px-3 py-1 text-sm font-bold text-neutral-700">{tUrgency(job.urgency)}</span>}
+                      </div>
+                      <AutoText as="h3" className="t-heading-sm mt-3" text={job.title} />
+                      <AutoText as="p" className="mt-1 line-clamp-2 text-neutral-600" text={job.description} />
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-neutral-600">
+                        <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden="true" />{tCity(job.location?.city)}{job.location?.area ? <> · <AutoText text={job.location.area} /></> : ''}</span>
+                        <span className="font-bold text-text">{t('worker.dashboard.jobs.budget')}: {tBudget(job.budgetRange)}</span>
+                      </p>
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <Button
+                          size="lg"
+                          onClick={() => setBidJob(job)}
+                          disabled={sent || !verified}
+                          icon={sent ? CheckCircle2 : Send}
+                        >
+                          {sent ? t('worker.dashboard.jobs.sent') : verified ? t('worker.dashboard.jobs.send') : t('worker.dashboard.jobs.verifyFirst')}
+                        </Button>
+                        <ListenButton text={[job.title, job.description].filter(Boolean).join('. ')} />
+                        <Link href={`/jobs/${job._id}`} className="inline-flex h-12 items-center gap-1 rounded-full px-4 font-bold text-green-800 hover:bg-green-50">
+                          {t('worker.dashboard.jobs.details')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="px-5 py-10 text-center text-neutral-600 sm:px-7">{t('worker.dashboard.jobs.empty')}</p>
+            )}
+          </section>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <StatCard icon={Briefcase} label="Completed Jobs" value={worker?.completedJobs || 0} colorClass="bg-primary-100 text-primary-600" />
-        <StatCard icon={Star} label="Average Rating" value={worker?.rating ? worker.rating.toFixed(1) : '—'} colorClass="bg-accent-100 text-accent-600" />
-        <StatCard icon={Clock} label="Response Time" value={worker?.responseTime || '—'} colorClass="bg-secondary-100 text-secondary-600" />
-        <StatCard icon={CheckCircle} label="Active Bids" value={bids.filter((b) => b.status === 'pending').length} colorClass="bg-emerald-100 text-emerald-600" />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Active Proposals */}
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-neutral-900">Active Proposals</h2>
+          {/* Hired jobs: work the worker has won, with status, chat and problem reporting */}
+          <section aria-labelledby="hired-h" className="rounded-3xl border border-neutral-200 bg-white">
+            <div className="border-b border-neutral-200 px-5 py-4 sm:px-7">
+              <h2 id="hired-h" className="t-heading-md">{t('hired.title')}</h2>
             </div>
-            <div className="divide-y divide-neutral-100">
-              {bids.slice(0, 4).length > 0 ? bids.slice(0, 4).map((bid) => (
-                <div key={bid._id} className="p-4 md:p-6 flex items-center justify-between hover:bg-neutral-50 transition-colors">
-                  <div>
-                    <h4 className="font-semibold text-neutral-900">{bid.job?.title || 'Job'}</h4>
-                    <p className="text-sm text-neutral-500 mt-1">{bid.job?.location?.city || ''}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-neutral-900">{bid.amount ? `${bid.amount.toLocaleString()} PKR` : '—'}</p>
-                    <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full mt-1 inline-block ${
-                      bid.status === 'accepted' ? 'bg-emerald-100 text-emerald-700' :
-                      bid.status === 'rejected' ? 'bg-red-100 text-red-700' :
-                      'bg-neutral-100 text-neutral-600'
-                    }`}>
-                      {bid.status || 'pending'}
-                    </span>
-                  </div>
-                </div>
-              )) : (
-                <div className="p-8 text-center text-sm text-neutral-400">No active proposals yet.</div>
-              )}
-            </div>
-          </div>
-
-          {/* Open Jobs */}
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-neutral-900">Open Jobs Available</h2>
-              <span className="text-xs font-bold text-primary-600 bg-primary-50 px-2 py-1 rounded-full">{openJobs.length} jobs</span>
-            </div>
-            <div className="divide-y divide-neutral-100">
-              {openJobs.length > 0 ? openJobs.map((job) => (
-                <div key={job._id} className="p-4 md:p-6 hover:bg-neutral-50 transition-colors">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-neutral-900 truncate">{job.title}</h4>
-                      <p className="text-sm text-neutral-500 mt-1 line-clamp-2">{job.description}</p>
-                      <div className="flex flex-wrap items-center gap-3 mt-2">
-                        <span className="flex items-center gap-1 text-xs text-neutral-400"><MapPin className="w-3 h-3" />{job.location?.city}{job.location?.area ? `, ${job.location.area}` : ''}</span>
-                        <span className="flex items-center gap-1 text-xs font-bold text-emerald-600"><Tag className="w-3 h-3" />{job.budgetRange}</span>
-                        <span className="text-xs text-amber-600 capitalize font-medium">{job.urgency}</span>
+            {hiredBids.length ? (
+              <ul className="divide-y divide-neutral-200">
+                {hiredBids.map((bid) => (
+                  <li key={bid._id} className="px-5 py-5 sm:px-7">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <AutoText as="p" className="font-bold" text={bid.job.title} />
+                        <p className="t-body-sm mt-0.5 text-neutral-600">
+                          {tCity(bid.job.location?.city)}{bid.job.location?.area ? <> · <AutoText text={bid.job.location.area} /></> : ''}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${bid.job.status === 'completed' ? 'bg-green-50 text-green-800' : 'bg-warning-light text-warning'}`}>
+                          {tStatus(bid.job.status)}
+                        </span>
+                        {bid.job.paymentStatus === 'paid' && (
+                          <span className="rounded-full bg-green-800 px-3 py-0.5 text-sm font-bold text-white">{t('payments.paid')}</span>
+                        )}
                       </div>
                     </div>
-                    <button
-                      onClick={() => openBidModal(job)}
-                      disabled={alreadyBid(job._id) || !worker?.cnicVerified}
-                      className="shrink-0 px-4 py-2 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary-600 disabled:bg-neutral-200 disabled:text-neutral-400 transition-all shadow-sm shadow-primary-500/20"
-                    >
-                      {alreadyBid(job._id) ? 'Bid Sent' : worker?.cnicVerified ? 'Place Bid' : 'Verify to bid'}
-                    </button>
-                  </div>
-                </div>
-              )) : (
-                <div className="p-8 text-center text-sm text-neutral-400">No open jobs available yet. Check back soon.</div>
-              )}
-            </div>
-          </div>
-        </div>
+                    <p className="mt-2 text-neutral-700">
+                      {t('hired.agreed')}: <span className="font-latin font-bold">{formatMoney(bid.amount)}</span>
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {bid.job.customer && (
+                        <Button
+                          href={`/worker/messages?participantId=${encodeURIComponent(String(bid.job.customer))}&jobId=${encodeURIComponent(String(bid.job._id))}`}
+                          variant="quiet"
+                          size="md"
+                        >
+                          {t('hired.messageCustomer')}
+                        </Button>
+                      )}
+                      {bid.job.paymentStatus === 'paid' && (
+                        <Button href="/worker/earnings" variant="tertiary" size="md">{t('worker.nav.earnings')}</Button>
+                      )}
+                      <DisputeButton
+                        jobId={bid.job._id}
+                        disputes={disputes}
+                        onCreated={(dispute) => setDisputes((current) => [dispute, ...current])}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-5 py-8 text-center text-neutral-600 sm:px-7">{t('hired.empty')}</p>
+            )}
+          </section>
 
-        {/* Sidebar */}
-        <div className="space-y-6">
-          <div className="bg-primary text-white rounded-3xl p-8 shadow-xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-primary-800 rounded-full -mr-16 -mt-16 opacity-50"></div>
-            <div className="relative z-10">
-              <h3 className="!text-white text-xl font-bold">Serviqo Pro Tips</h3>
-              <p className="text-sm mt-3 leading-relaxed">
-                Profiles with more than 5 portfolio images get <span className="text-accent-400 font-bold">45% more job invitations</span>.
-              </p>
-              <Link href="/worker/portfolio" className="inline-block mt-6 px-5 py-2 bg-white text-primary-900 rounded-full text-sm font-bold hover:bg-primary-50 transition-colors">
-                Add Photos
-              </Link>
+          {/* My offers */}
+          <section aria-labelledby="offers-h" className="rounded-3xl border border-neutral-200 bg-white">
+            <div className="border-b border-neutral-200 px-5 py-4 sm:px-7">
+              <h2 id="offers-h" className="t-heading-md">{t('worker.dashboard.offers.title')}</h2>
             </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-neutral-100">
-              <h2 className="text-lg font-bold text-neutral-900">Action Required</h2>
-            </div>
-            <div className="p-4 space-y-4">
-              {worker && !worker.isVerified && (
-                <div className="flex gap-3 p-3 bg-red-50 border border-red-100 rounded-xl">
-                  <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
-                  <div>
-                    <p className="text-sm font-bold text-neutral-900">Identity verification</p>
-                    <p className="text-xs text-neutral-600 mt-1">Upload your CNIC to unlock bidding on high-value jobs.</p>
-                    <Link href="/worker/profile" className="text-xs font-bold text-red-500 mt-2 hover:underline block">Verify Now</Link>
-                  </div>
-                </div>
-              )}
-              <div className="flex gap-3 p-3 bg-amber-50 border border-amber-100 rounded-xl">
-                <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-                <div>
-                  <p className="text-sm font-bold text-neutral-900">Update availability</p>
-                  <p className="text-xs text-neutral-600 mt-1">Keep your schedule up to date to get more job matches.</p>
-                  <Link href="/worker/availability" className="text-xs font-bold text-amber-700 mt-2 hover:underline block">Update Schedule</Link>
-                </div>
+            {bids.length ? (
+              <ul className="divide-y divide-neutral-200">
+                {bids.slice(0, 6).map((bid) => (
+                  <li key={bid._id} className="flex items-center justify-between gap-4 px-5 py-4 sm:px-7">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{bid.job?.title || '—'}</p>
+                      <p className="t-body-sm mt-0.5 text-neutral-600">{tCity(bid.job?.location?.city)}</p>
+                    </div>
+                    <div className="shrink-0 text-end">
+                      <p className="font-latin font-bold">{bid.amount ? formatMoney(bid.amount) : '—'}</p>
+                      <span className={`mt-1 inline-block rounded-full px-3 py-0.5 text-sm font-bold ${STATUS_STYLES[bid.status] || STATUS_STYLES.pending}`}>
+                        {tStatus(bid.status || 'pending')}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-5 py-10 text-center sm:px-7">
+                <p className="text-neutral-600">{t('worker.dashboard.offers.empty')}</p>
+                <Button href="#jobs" variant="quiet" size="lg" className="mt-4">{t('worker.dashboard.offers.emptyCta')}</Button>
               </div>
-            </div>
-          </div>
+            )}
+          </section>
         </div>
+
+        <aside className="space-y-6">
+          <section className="rounded-3xl bg-green-800 p-6 text-white sm:p-7">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-700 text-green-200">
+              <Bot className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <h2 className="t-heading-md mt-4 !text-white">{t('worker.dashboard.help.title')}</h2>
+            <p className="mt-2 text-green-200">{t('worker.dashboard.help.body')}</p>
+            <Button variant="leaf" size="lg" full className="mt-5" onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT_EVENT))}>
+              {t('worker.dashboard.help.cta')}
+            </Button>
+          </section>
+
+          <section className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-7">
+            <p className="inline-flex items-center gap-2 font-bold text-green-800">
+              <Lightbulb className="h-5 w-5" aria-hidden="true" /> {t('worker.dashboard.tip.title')}
+            </p>
+            <p className="mt-2 text-neutral-700">{t('worker.dashboard.tip.body')}</p>
+            <Button href="/worker/portfolio" variant="secondary" size="lg" full className="mt-5" icon={ImageIcon}>
+              {t('worker.dashboard.tip.cta')}
+            </Button>
+          </section>
+        </aside>
       </div>
 
-      {/* Bid Modal */}
-      {bidModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-navy-900/60 backdrop-blur-md animate-in fade-in duration-300">
-          <div 
-            className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 border border-neutral-200/50"
-            role="dialog"
-            aria-modal="true"
-          >
-            {/* Modal Header */}
-            <div className="p-8 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50 shrink-0">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20">
-                  <Briefcase className="w-6 h-6" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-black text-neutral-900 tracking-tight">Place Professional Bid</h2>
-                  <p className="text-sm text-neutral-500 font-medium mt-0.5 truncate max-w-[200px] sm:max-w-xs">
-                    {bidModal.title}
-                  </p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setBidModal(null)} 
-                className="p-3 hover:bg-neutral-200/50 rounded-2xl transition-colors group"
-                aria-label="Close modal"
-              >
-                <X className="w-6 h-6 text-neutral-400 group-hover:text-neutral-900 transition-colors" />
-              </button>
-            </div>
-
-            {/* Scrollable Body */}
-            <div className="p-8 overflow-y-auto custom-scrollbar flex-1">
-              <div className="space-y-8">
-                {/* Job Context Card */}
-                <div className="p-6 bg-primary-900 text-white rounded-3xl relative overflow-hidden shadow-xl">
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16"></div>
-                  <div className="relative z-10 grid grid-cols-2 gap-6">
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-primary">Client Budget</p>
-                      <p className="text-primary text-lg font-bold mt-1 flex items-center gap-2">
-                        <Tag className="w-4 h-4 text-accent" />
-                        {bidModal.budgetRange}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-primary">Location</p>
-                      <p className="text-primary text-lg font-bold mt-1 flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-accent" />
-                        {bidModal.location?.city}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-6">
-                  {/* Amount Input */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-black text-neutral-900 uppercase tracking-widest ml-1">
-                      Your Bid Amount (PKR) <span className="text-error">*</span>
-                    </label>
-                    <div className="relative group">
-                      <div className="absolute left-5 top-1/2 -translate-y-1/2 text-neutral-400 group-focus-within:text-primary transition-colors font-black text-lg">₨</div>
-                      <input
-                        type="number"
-                        value={bidForm.amount}
-                        onChange={(e) => setBidForm((p) => ({ ...p, amount: e.target.value }))}
-                        placeholder="0.00"
-                        className="w-full pl-12 pr-6 py-4 bg-neutral-50 border-2 border-neutral-100 rounded-2xl outline-none focus:border-primary focus:bg-white transition-all font-black text-lg placeholder:text-neutral-300"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Estimated Days */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-black text-neutral-900 uppercase tracking-widest ml-1">
-                      Completion Time (Days)
-                    </label>
-                    <div className="relative group">
-                      <Clock className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400 group-focus-within:text-primary transition-colors" />
-                      <input
-                        type="number"
-                        value={bidForm.estimatedDays}
-                        onChange={(e) => setBidForm((p) => ({ ...p, estimatedDays: e.target.value }))}
-                        placeholder="e.g. 3"
-                        className="w-full pl-12 pr-6 py-4 bg-neutral-50 border-2 border-neutral-100 rounded-2xl outline-none focus:border-primary focus:bg-white transition-all font-bold placeholder:text-neutral-300"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Proposal Textarea */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-black text-neutral-900 uppercase tracking-widest ml-1">
-                      Professional Proposal <span className="text-error">*</span>
-                    </label>
-                    <textarea
-                      rows={5}
-                      value={bidForm.proposal}
-                      onChange={(e) => setBidForm((p) => ({ ...p, proposal: e.target.value }))}
-                      placeholder="Describe your expertise, approach, and why the client should choose you..."
-                      className="w-full px-6 py-5 bg-neutral-50 border-2 border-neutral-100 rounded-3xl outline-none focus:border-primary focus:bg-white transition-all resize-none text-neutral-700 font-medium leading-relaxed placeholder:text-neutral-300"
-                    />
-                    <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider ml-1">
-                      Pro tip: Detailed proposals increase hire rate by 60%
-                    </p>
-                  </div>
-                </div>
-
-                {bidError && (
-                  <div role="alert" className="p-4 bg-red-50 border border-red-100 rounded-2xl flex items-center gap-3 animate-in slide-in-from-top-2">
-                    <AlertCircle className="w-5 h-5 text-red-500" />
-                    <p className="text-sm text-red-700 font-bold">{bidError}</p>
-                  </div>
-                )}
-                
-                {bidSuccess && (
-                  <div role="status" className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center gap-3 animate-in slide-in-from-top-2">
-                    <CheckCircle className="w-5 h-5 text-emerald-500" />
-                    <p className="text-sm text-emerald-700 font-bold">{bidSuccess}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Sticky Footer */}
-            <div className="p-8 border-t border-neutral-100 bg-neutral-50/50 flex flex-col sm:flex-row justify-end gap-4 shrink-0">
-              <button 
-                onClick={() => setBidModal(null)} 
-                className="px-8 py-4 text-neutral-500 font-black uppercase tracking-widest hover:bg-neutral-100 rounded-2xl transition-all text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleBidSubmit}
-                disabled={isSubmitting}
-                className="flex items-center justify-center gap-3 px-12 py-4 bg-primary text-white rounded-2xl font-black uppercase tracking-widest hover:bg-primary-hover disabled:opacity-50 transition-all shadow-xl shadow-primary/20 text-xs group"
-              >
-                {isSubmitting ? (
-                  <div className="w-5 h-5 border-3 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    Submit Bid
-                    <Send className="w-4 h-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Sheet open={Boolean(bidJob)} onClose={() => setBidJob(null)} title={t('worker.dashboard.jobs.send')} subtitle={bidJob ? <AutoText text={bidJob.title} /> : null}>
+        {bidJob && <BidForm key={bidJob._id} job={bidJob} verified={verified} onSubmitted={refreshBids} />}
+      </Sheet>
     </div>
   );
 }

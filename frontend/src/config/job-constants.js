@@ -1,16 +1,16 @@
 import { CATEGORIES, CITIES } from './worker-constants';
 
 export const BUDGET_RANGES = [
-  { id: 'economy', label: 'Economy', range: '500 - 2,000 PKR', description: 'Small repairs, quick fixes' },
-  { id: 'standard', label: 'Standard', range: '2,000 - 10,000 PKR', description: 'Room painting, detailed repairs' },
-  { id: 'premium', label: 'Premium', range: '10,000 - 50,000 PKR', description: 'Full house cleaning, solar maintenance' },
-  { id: 'custom', label: 'Custom', range: 'Above 50,000 PKR', description: 'Renovations, full wiring' },
+  { id: 'economy', label: 'Economy', range: '500 - 2,000 PKR', min: 500, max: 2000, description: 'Small repairs, quick fixes' },
+  { id: 'standard', label: 'Standard', range: '2,000 - 10,000 PKR', min: 2000, max: 10000, description: 'Room painting, detailed repairs' },
+  { id: 'premium', label: 'Premium', range: '10,000 - 50,000 PKR', min: 10000, max: 50000, description: 'Full house cleaning, solar maintenance' },
+  { id: 'custom', label: 'Custom', range: 'Above 50,000 PKR', min: 50000, max: Infinity, description: 'Renovations, full wiring' },
 ];
 
 export const URGENCY_LEVELS = [
-  { id: 'emergency', label: 'Emergency', time: 'Within 2 hours', color: 'text-error bg-errorLight' },
-  { id: 'today', label: 'Today', time: 'Before evening', color: 'text-amber-600 bg-amber-50' },
-  { id: 'scheduled', label: 'Scheduled', time: 'Specific date/time', color: 'text-primary-600 bg-primary-50' },
+  { id: 'emergency', label: 'Emergency', time: 'Within 2 hours', color: 'text-red-800 bg-red-50' },
+  { id: 'today', label: 'Today', time: 'Before evening', color: 'text-yellow-800 bg-yellow-50' },
+  { id: 'scheduled', label: 'Scheduled', time: 'Specific date/time', color: 'text-green-800 bg-green-50' },
   { id: 'flexible', label: 'Flexible', time: 'In next 2-3 days', color: 'text-neutral-600 bg-neutral-100' },
 ];
 

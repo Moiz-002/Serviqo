@@ -115,7 +115,7 @@ export default function AdminLoginPage() {
                   Admin Email
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
+                  <Mail className="absolute start-3 top-3.5 w-5 h-5 text-text-tertiary" />
                   <input
                     id="admin-email"
                     name="admin-email"
@@ -144,7 +144,7 @@ export default function AdminLoginPage() {
                   </label>
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
+                  <Lock className="absolute start-3 top-3.5 w-5 h-5 text-text-tertiary" />
                   <input
                     id="admin-password"
                     name="admin-password"
@@ -166,7 +166,7 @@ export default function AdminLoginPage() {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
+                    className="absolute end-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>

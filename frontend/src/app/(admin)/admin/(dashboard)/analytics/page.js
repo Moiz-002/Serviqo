@@ -13,9 +13,10 @@ import {
 } from 'lucide-react';
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
+import PricingPerformancePanel from '@/components/pricing/PricingPerformancePanel';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CATEGORY_COLORS = ['bg-navy-600', 'bg-cyan-500', 'bg-accent', 'bg-emerald-500', 'bg-violet-500'];
+const CATEGORY_COLORS = ['bg-green-800', 'bg-green-500', 'bg-accent', 'bg-emerald-500', 'bg-violet-500'];
 
 function defaultDateRange() {
   const end = new Date();
@@ -111,7 +112,7 @@ function MetricCard({ title, value, icon: Icon, colorClass, description }) {
     <div className="rounded-[28px] border border-neutral-200 bg-white p-6 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className={`rounded-xl p-2.5 ${colorClass}`}><Icon className="h-5 w-5" /></div>
-        <span className="text-right text-xs font-medium text-neutral-400">{description}</span>
+        <span className="text-end text-xs font-medium text-neutral-400">{description}</span>
       </div>
       <p className="text-sm font-medium text-neutral-500">{title}</p>
       <h3 className="mt-1 text-2xl font-bold text-neutral-900">{Number(value || 0).toLocaleString()}</h3>
@@ -196,7 +197,7 @@ export default function AnalyticsPage() {
       {loadError && <InlineLoadError message={loadError} onRetry={() => setRefreshToken((value) => value + 1)} />}
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary-700">Platform insights</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-green-700">Platform insights</p>
           <h1 className="mt-2 text-3xl font-bold text-neutral-900">Analytics &amp; Reporting</h1>
           <p className="mt-2 text-neutral-500">Explore real platform activity for a selected date range.</p>
         </div>
@@ -234,7 +235,7 @@ export default function AnalyticsPage() {
             type="button"
             onClick={handleExport}
             disabled={isLoading || isExporting}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy-900 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-green-900 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Download className="h-4 w-4" />
             {isExporting ? 'Preparing PDF…' : 'Export PDF'}
@@ -249,8 +250,8 @@ export default function AnalyticsPage() {
       </p>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="New Signups" value={analytics.users?.total} icon={Users} colorClass="bg-navy-50 text-navy-600" description="Customers + workers" />
-        <MetricCard title="Jobs Created" value={analytics.jobs?.total} icon={Briefcase} colorClass="bg-cyan-50 text-cyan-600" description="In selected range" />
+        <MetricCard title="New Signups" value={analytics.users?.total} icon={Users} colorClass="bg-neutral-50 text-neutral-600" description="Customers + workers" />
+        <MetricCard title="Jobs Created" value={analytics.jobs?.total} icon={Briefcase} colorClass="bg-green-50 text-green-700" description="In selected range" />
         <MetricCard title="Completed Jobs" value={analytics.jobs?.completed} icon={TrendingUp} colorClass="bg-emerald-50 text-emerald-600" description="Created in selected range" />
         <MetricCard title="New Workers" value={analytics.users?.workers} icon={BarChart3} colorClass="bg-violet-50 text-violet-600" description="Joined in selected range" />
       </div>
@@ -263,8 +264,8 @@ export default function AnalyticsPage() {
               <p className="mt-1 text-sm text-neutral-500">New user accounts and jobs by creation date</p>
             </div>
             <div className="flex gap-4 text-xs font-semibold text-neutral-500">
-              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-navy-600" />Users</span>
-              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-cyan-500" />Jobs</span>
+              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-green-800" />Users</span>
+              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-green-500" />Jobs</span>
             </div>
           </div>
           {trend.length ? (
@@ -273,8 +274,8 @@ export default function AnalyticsPage() {
                 {trend.map((day) => (
                   <div key={day.date} className="group flex h-full min-w-[18px] flex-1 flex-col items-center justify-end gap-1">
                     <div className="flex h-full w-full items-end justify-center gap-0.5">
-                      <div title={`${day.users} users on ${day.date}`} className="w-1/2 rounded-t bg-navy-600 transition-opacity group-hover:opacity-75" style={{ height: `${Math.max(day.users ? 3 : 0, (day.users / maxTrendValue) * 100)}%` }} />
-                      <div title={`${day.jobs} jobs on ${day.date}`} className="w-1/2 rounded-t bg-cyan-500 transition-opacity group-hover:opacity-75" style={{ height: `${Math.max(day.jobs ? 3 : 0, (day.jobs / maxTrendValue) * 100)}%` }} />
+                      <div title={`${day.users} users on ${day.date}`} className="w-1/2 rounded-t bg-green-800 transition-opacity group-hover:opacity-75" style={{ height: `${Math.max(day.users ? 3 : 0, (day.users / maxTrendValue) * 100)}%` }} />
+                      <div title={`${day.jobs} jobs on ${day.date}`} className="w-1/2 rounded-t bg-green-500 transition-opacity group-hover:opacity-75" style={{ height: `${Math.max(day.jobs ? 3 : 0, (day.jobs / maxTrendValue) * 100)}%` }} />
                     </div>
                     {(trend.length <= 14 || trend.indexOf(day) % Math.ceil(trend.length / 10) === 0) && (
                       <span className="whitespace-nowrap text-[9px] text-neutral-400">{formatDate(day.date)}</span>
@@ -312,6 +313,8 @@ export default function AnalyticsPage() {
           </div>
         </section>
       </div>
+
+      <PricingPerformancePanel />
     </div>
   );
 }

@@ -5,7 +5,19 @@ const { createToken } = require('../services/auth');
 const { sendWhatsAppOtp } = require('../services/whatsapp');
 
 function generateOtp() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+const MOBILE_PLATFORMS = new Set(['mobile', 'android', 'ios', 'flutter']);
+
+// Browsers keep the JWT in an httpOnly cookie. Native apps (Flutter) cannot
+// read that cookie, so they identify themselves with the X-Client-Platform
+// header and receive the token in the body to send as "Authorization: Bearer".
+function mobileSession(req, token) {
+  const header = typeof req.get === 'function' ? req.get('x-client-platform') : req.headers?.['x-client-platform'];
+  const platform = String(header || '').trim().toLowerCase();
+  if (!MOBILE_PLATFORMS.has(platform)) return {};
+  return { token, tokenType: 'Bearer', expiresIn: 7 * 24 * 60 * 60 };
 }
 
 function normalizeIdentifier(value) {
@@ -138,6 +150,7 @@ async function handleVerifyOtp(req, res) {
 
   return res.json({
     message: 'Account verified successfully',
+    ...mobileSession(req, token),
     user: {
       _id: user._id,
       name: user.name,
@@ -251,6 +264,7 @@ async function handleLogin(req, res) {
 
   return res.json({
     message: 'Login successful',
+    ...mobileSession(req, token),
     user: {
       _id: user._id,
       name: user.name,
@@ -477,6 +491,7 @@ async function handleVerifyLoginOtp(req, res) {
 
   return res.json({
     message: 'Login successful',
+    ...mobileSession(req, token),
     user: {
       _id: user._id,
       name: user.name,
@@ -488,10 +503,18 @@ async function handleVerifyLoginOtp(req, res) {
 }
 
 async function createAdminAccount(req, res) {
-  const { name, phone, email, password, adminSecret } = req.body;
+  const { name, phone, email, password, adminSecret } = req.body || {};
 
-  if (adminSecret !== process.env.ADMIN_SECRET) {
+  const expectedSecret = Buffer.from(process.env.ADMIN_SECRET || '');
+  const providedSecret = Buffer.from(typeof adminSecret === 'string' ? adminSecret : '');
+  // Without a configured secret the endpoint is closed; compare in constant time.
+  if (expectedSecret.length < 16
+    || providedSecret.length !== expectedSecret.length
+    || !crypto.timingSafeEqual(providedSecret, expectedSecret)) {
     return res.status(403).json({ error: 'Forbidden' });
+  }
+  if (!name || !phone || !isValidPassword(password)) {
+    return res.status(400).json({ error: 'Name, phone and a strong password are required' });
   }
 
   const existing = await User.findOne({ phone });

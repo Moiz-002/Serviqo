@@ -2,14 +2,17 @@
 
 import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 const TagInput = ({
   value = [],
   onChange,
   suggestions = [],
-  placeholder = 'Type and press Enter...',
+  placeholder,
   maxTags = 12,
 }) => {
+  const { t, tSkill } = useLanguage();
   const [input, setInput] = useState('');
   const [filteredSuggestions, setFilteredSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -94,11 +97,11 @@ const TagInput = ({
             key={`tag-${index}`}
             className="flex items-center gap-1.5 bg-primary-light text-text-brand rounded-full px-3 py-1 text-sm flex-shrink-0"
           >
-            <span>{tag}</span>
+            <AutoText text={tSkill(tag)} />
             <button
               onClick={() => removeTag(index)}
               className="flex items-center justify-center w-4 h-4 hover:bg-primary-hover/20 rounded-full transition-colors"
-              aria-label={`Remove ${tag}`}
+              aria-label={t('upload.remove', { name: tSkill(tag) })}
             >
               <X className="w-3 h-3" strokeWidth={2.5} />
             </button>
@@ -114,7 +117,7 @@ const TagInput = ({
           onKeyDown={handleKeyDown}
           onFocus={() => input && setShowSuggestions(filteredSuggestions.length > 0)}
           onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-          placeholder={isMaxed ? `Maximum ${maxTags} skills reached` : placeholder}
+          placeholder={isMaxed ? t('skillsPage.maxReached', { count: maxTags }) : (placeholder || t('skillsPage.typeSkill'))}
           disabled={isMaxed}
           className="flex-1 min-w-32 outline-none bg-transparent text-text-primary placeholder-text-tertiary disabled:cursor-not-allowed disabled:opacity-60"
         />
@@ -124,19 +127,19 @@ const TagInput = ({
       {showSuggestions && filteredSuggestions.length > 0 && (
         <div
           ref={suggestionsRef}
-          className="absolute top-full left-0 right-0 mt-2 bg-surface border border-border rounded-lg shadow-lg z-50"
+          className="absolute top-full start-0 end-0 mt-2 bg-surface border border-border rounded-lg shadow-lg z-50"
         >
           {filteredSuggestions.map((suggestion, index) => (
             <button
               key={`suggestion-${index}`}
               onClick={() => handleSuggestionClick(suggestion)}
-              className={`w-full text-left px-4 py-2.5 text-sm transition-colors duration-150 ${
+              className={`w-full text-start px-4 py-2.5 text-sm transition-colors duration-150 ${
                 index === selectedSuggestionIndex
                   ? 'bg-primary-subtle text-text-brand'
                   : 'text-text-secondary hover:bg-primary-subtle'
               }`}
             >
-              {suggestion}
+              <AutoText text={tSkill(suggestion)} />
             </button>
           ))}
         </div>

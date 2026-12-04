@@ -2,6 +2,8 @@
 
 import { AlertCircle, FileText, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import AutoText from '@/components/i18n/AutoText';
 
 const FileUpload = ({
   accept = 'image/*',
@@ -12,6 +14,7 @@ const FileUpload = ({
   label,
   hint,
 }) => {
+  const { t } = useLanguage();
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
@@ -23,7 +26,7 @@ const FileUpload = ({
     
     for (const file of fileArray) {
       if (file.size > maxSizeBytes) {
-        setError(`File "${file.name}" exceeds ${maxSizeMB}MB limit`);
+        setError(t('upload.tooBig', { name: file.name, size: maxSizeMB }));
         return [];
       }
     }
@@ -108,7 +111,7 @@ const FileUpload = ({
           </div>
           
           <div>
-            <p className="font-medium text-text-primary">{label || 'Upload Files'}</p>
+            <p className="font-medium text-text-primary">{label || t('upload.title')}</p>
             {hint && <p className="text-xs text-text-tertiary mt-1">{hint}</p>}
           </div>
 
@@ -126,7 +129,7 @@ const FileUpload = ({
               onClick={() => fileInputRef.current?.click()}
               className="px-4 py-2 text-sm font-medium border border-primary text-primary rounded-lg hover:bg-primary-subtle transition-colors"
             >
-              Upload File
+              {t('upload.choose')}
             </button>
             {accept.includes('image') && (
               <button
@@ -140,7 +143,7 @@ const FileUpload = ({
                 }}
                 className="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors"
               >
-                Take Photo
+                {t('upload.takePhoto')}
               </button>
             )}
           </div>
@@ -151,7 +154,7 @@ const FileUpload = ({
       {error && (
         <div className="mt-3 flex items-center gap-2 p-3 bg-error-light border border-error rounded-lg">
           <AlertCircle className="w-4 h-4 text-error flex-shrink-0" strokeWidth={2} />
-          <span className="text-sm text-error">{error}</span>
+          <AutoText className="text-sm text-error" text={error} />
         </div>
       )}
 
@@ -197,8 +200,8 @@ const FileUpload = ({
                 {/* Remove Button */}
                 <button
                   onClick={() => removeFile(index)}
-                  className="absolute top-2 right-2 p-1 rounded-full bg-error text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                  aria-label={`Remove ${file.name}`}
+                  className="absolute top-2 end-2 p-1 rounded-full bg-error text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                  aria-label={t('upload.remove', { name: file.name })}
                 >
                   <X className="w-4 h-4" strokeWidth={2} />
                 </button>

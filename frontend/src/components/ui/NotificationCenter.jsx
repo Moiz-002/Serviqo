@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { getRealtimeSocket } from '@/lib/realtime';
 import * as api from '@/lib/api';
 import { SkeletonBlock } from '@/components/ui/LoadingStates';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 function getNotificationPresentation(notification) {
   const isVerified = notification.type === 'worker_verification';
@@ -27,6 +29,7 @@ function getNotificationPresentation(notification) {
 
 export default function NotificationCenter({ role }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -111,7 +114,7 @@ export default function NotificationCenter({ role }) {
       setUnreadCount(0);
       window.dispatchEvent(new Event('serviqo:notifications-updated'));
     } catch (error) {
-      setActionError(error.message || 'Unable to clear notifications.');
+      setActionError(error.message || t('notifications.clearFailed'));
     }
   };
 
@@ -128,7 +131,7 @@ export default function NotificationCenter({ role }) {
       if (!notification.read) setUnreadCount((count) => Math.max(0, count - 1));
       window.dispatchEvent(new Event('serviqo:notifications-updated'));
     } catch (error) {
-      setActionError(error.message || 'Unable to remove this notification.');
+      setActionError(error.message || t('notifications.removeFailed'));
     } finally {
       setRemovingId('');
     }
@@ -156,40 +159,40 @@ export default function NotificationCenter({ role }) {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+        aria-label={unreadCount ? t('notifications.bellUnread', { count: unreadCount }) : t('notifications.title')}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((current) => !current)}
         className="relative rounded-full p-2 text-neutral-500 transition-colors hover:bg-neutral-100 focus:outline-none focus:ring-4 focus:ring-primary/10"
       >
         <Bell className="h-6 w-6" />
         {unreadCount > 0 && (
-          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-error px-0.5 text-[9px] font-black text-white">
+          <span className="absolute end-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-error px-0.5 text-[9px] font-black text-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-12 z-[100] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
+        <div className="absolute end-0 top-12 z-[100] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
             <div>
-              <h2 className="text-sm font-black text-text-primary">Notifications</h2>
-              <p className="text-[11px] font-medium text-text-tertiary">Live updates from Serviqo</p>
+              <h2 className="text-sm font-black text-text-primary">{t('notifications.title')}</h2>
+              <p className="text-[11px] font-medium text-text-tertiary">{t('notifications.live')}</p>
             </div>
             {unreadCount > 0 && (
               <button type="button" onClick={markAllRead} className="text-xs font-bold text-primary hover:underline">
-                Clear all
+                {t('notifications.clearAll')}
               </button>
             )}
           </div>
           {actionError && (
             <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2 text-xs font-medium text-red-700">
-              {actionError}
+              <AutoText text={actionError} />
             </p>
           )}
           <div className="max-h-80 overflow-y-auto">
             {isLoading ? (
-              <div className="space-y-4 px-4 py-5" role="status" aria-label="Loading notifications">
+              <div className="space-y-4 px-4 py-5" role="status" aria-label={t('common.loading')}>
                 {Array.from({ length: 3 }, (_, index) => (
                   <div key={index} className="flex gap-3">
                     <SkeletonBlock className="h-8 w-8 shrink-0 rounded-full" />
@@ -203,8 +206,8 @@ export default function NotificationCenter({ role }) {
             ) : notifications.length === 0 ? (
               <div className="px-5 py-10 text-center">
                 <Bell className="mx-auto mb-3 h-8 w-8 text-neutral-300" />
-                <p className="text-sm font-bold text-text-secondary">You&apos;re all caught up</p>
-                <p className="mt-1 text-xs text-text-tertiary">New bids, messages, and job updates will appear here.</p>
+                <p className="text-sm font-bold text-text-secondary">{t('notifications.caughtUp')}</p>
+                <p className="mt-1 text-xs text-text-tertiary">{t('notifications.emptyHint')}</p>
               </div>
             ) : notifications.slice(0, 3).map((notification) => {
               const Icon = notification.icon;
@@ -220,16 +223,16 @@ export default function NotificationCenter({ role }) {
                   >
                     <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${notification.tone}`} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-black text-text-primary">{notification.title}</span>
-                      <span className="mt-0.5 block text-xs font-medium text-text-secondary">{notification.text}</span>
+                      <AutoText as="span" className="block text-sm font-black text-text-primary" text={notification.title} />
+                      <AutoText as="span" className="mt-0.5 block text-xs font-medium text-text-secondary" text={notification.text} />
                     </span>
                   </Link>
                   <button
                     type="button"
                     onClick={(event) => removeNotification(event, notification)}
                     disabled={removingId === String(notification._id)}
-                    aria-label={`Remove notification: ${notification.title}`}
-                    title="Remove notification"
+                    aria-label={t('notifications.remove')}
+                    title={t('notifications.remove')}
                     className="shrink-0 rounded-lg p-1.5 text-neutral-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                   >
                     {removingId === String(notification._id)
@@ -245,7 +248,7 @@ export default function NotificationCenter({ role }) {
             onClick={() => setIsOpen(false)}
             className="block border-t border-neutral-100 px-4 py-3 text-center text-xs font-black text-primary hover:bg-neutral-50"
           >
-            View all notifications
+            {t('notifications.viewAll')}
           </Link>
         </div>
       )}

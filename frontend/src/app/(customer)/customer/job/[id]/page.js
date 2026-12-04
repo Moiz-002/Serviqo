@@ -30,15 +30,22 @@ import * as api from '@/lib/api';
 import { getRealtimeSocket } from '@/lib/realtime';
 import { useToast } from '@/components/ui/ToastProvider';
 import { PageDataSkeleton } from '@/components/ui/LoadingStates';
+import PricingGuidance, { BidGuidanceBadge } from '@/components/pricing/PricingGuidance';
+import PaymentPanel from '@/components/payments/PaymentPanel';
+import DisputeButton from '@/components/disputes/DisputeButton';
+import EditJobButton from '@/components/jobs/EditJobButton';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 const STATUS_CONFIG = {
-  open: { label: 'Open for Bids', color: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-  active: { label: 'In Progress', color: 'bg-primary-100 text-primary-700 border-primary-200' },
-  completed: { label: 'Completed', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
-  cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-700 border-red-200' },
+  open: { label: 'jobPage.statusOpen', color: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+  active: { label: 'status.active', color: 'bg-green-100 text-green-700 border-green-200' },
+  completed: { label: 'status.completed', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
+  cancelled: { label: 'status.cancelled', color: 'bg-red-100 text-red-700 border-red-200' },
 };
 
-function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isActing }) {
+function BidCard({ bid, jobId, jobStatus, acceptedBidId, pricingEstimate, onAccept, onReject, isActing }) {
+  const { t, tCategory, tCity, formatMoney } = useLanguage();
   const isAccepted = acceptedBidId && bid._id === acceptedBidId;
   const isRejected = bid.status === 'rejected';
   const isPending = bid.status === 'pending';
@@ -48,7 +55,7 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isA
     <div className={`p-6 rounded-2xl border transition-all ${
       isAccepted ? 'bg-emerald-50 border-emerald-200 shadow-sm' :
       isRejected ? 'bg-neutral-50 border-neutral-200 opacity-60' :
-      'bg-white border-neutral-200 hover:border-primary-200 hover:shadow-sm'
+      'bg-white border-neutral-200 hover:border-green-200 hover:shadow-sm'
     }`}>
       <div className="flex items-start gap-4">
         <img
@@ -59,20 +66,20 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isA
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <h4 className="font-bold text-neutral-900">{bid.worker?.name || 'Worker'}</h4>
-              <p className="text-xs text-neutral-500 mt-0.5">{bid.worker?.serviceCategory || bid.worker?.city || ''}</p>
+              <h4 className="font-bold text-neutral-900">{bid.worker?.name || t('payments.worker')}</h4>
+              <p className="text-xs text-neutral-500 mt-0.5">{bid.worker?.serviceCategory ? tCategory(bid.worker.serviceCategory) : tCity(bid.worker?.city || '')}</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {isAccepted && (
                 <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-1 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Hired
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {t('jobPage.hired')}
                 </span>
               )}
               {isRejected && (
-                <span className="text-xs font-bold text-neutral-400 bg-neutral-100 px-2 py-1 rounded-full">Declined</span>
+                <span className="text-xs font-bold text-neutral-400 bg-neutral-100 px-2 py-1 rounded-full">{t('jobPage.declined')}</span>
               )}
               {isPending && !isAccepted && (
-                <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">Pending</span>
+                <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">{t('status.pending')}</span>
               )}
             </div>
           </div>
@@ -81,23 +88,22 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isA
             <div className="flex items-center gap-1.5">
               <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
               <span className="text-sm font-bold text-neutral-700">{bid.worker?.rating?.toFixed(1) || '—'}</span>
-              <span className="text-xs text-neutral-400">({bid.worker?.completedJobs || 0} jobs)</span>
+              <span className="text-xs text-neutral-400">({t('jobPage.jobsCount', { count: bid.worker?.completedJobs || 0 })})</span>
             </div>
             {bid.estimatedDays && (
               <div className="flex items-center gap-1.5 text-xs text-neutral-500">
                 <Calendar className="w-3.5 h-3.5" />
-                {bid.estimatedDays} day{bid.estimatedDays !== 1 ? 's' : ''}
+                {t(bid.estimatedDays === 1 ? 'jobPage.oneDay' : 'jobPage.days', { count: bid.estimatedDays })}
               </div>
             )}
-            <div className="text-lg font-black text-primary-700">
-              {bid.amount?.toLocaleString()} PKR
+            <div className="text-lg font-black text-green-700">
+              {formatMoney(bid.amount)}
             </div>
+            <BidGuidanceBadge amount={bid.amount} estimate={pricingEstimate} />
           </div>
 
           {bid.proposal && (
-            <p className="mt-3 text-sm text-neutral-600 leading-relaxed border-t border-neutral-100 pt-3">
-              {bid.proposal}
-            </p>
+            <AutoText as="p" className="mt-3 text-sm text-neutral-600 leading-relaxed border-t border-neutral-100 pt-3 whitespace-pre-line" text={bid.proposal} />
           )}
 
           {canAct && (
@@ -105,10 +111,10 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isA
               <button
                 onClick={() => onAccept(bid._id)}
                 disabled={isActing}
-                className="flex items-center gap-2 px-5 py-2 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary-600 disabled:bg-primary-300 transition-all shadow-sm shadow-primary-500/20"
+                className="flex items-center gap-2 px-5 py-2 bg-primary text-white rounded-xl text-sm font-bold hover:bg-green-800 disabled:bg-green-300 transition-all shadow-sm shadow-green-800/20"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Accept & Hire
+                {t('jobPage.acceptHire')}
               </button>
               <button
                 onClick={() => onReject(bid._id)}
@@ -116,14 +122,14 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isA
                 className="flex items-center gap-2 px-5 py-2 bg-white border border-neutral-200 text-neutral-600 rounded-xl text-sm font-bold hover:bg-red-50 hover:border-red-200 hover:text-red-600 disabled:opacity-50 transition-all"
               >
                 <XCircle className="w-4 h-4" />
-                Decline
+                {t('jobPage.decline')}
               </button>
               <Link
                 href={`/customer/messages?participantId=${encodeURIComponent(bid.worker?._id || '')}&jobId=${encodeURIComponent(jobId)}`}
                 className="flex items-center gap-2 px-4 py-2 bg-neutral-50 border border-neutral-200 text-neutral-600 rounded-xl text-sm font-bold hover:bg-neutral-100 transition-all"
               >
                 <MessageSquare className="w-4 h-4" />
-                Message
+                {t('jobPage.message')}
               </Link>
             </div>
           )}
@@ -135,7 +141,7 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, onAccept, onReject, isA
                 className="flex items-center gap-2 px-5 py-2 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-all"
               >
                 <MessageSquare className="w-4 h-4" />
-                Chat with Worker
+                {t('jobPage.chatWorker')}
               </Link>
             </div>
           )}
@@ -167,7 +173,11 @@ export default function JobDetailPage({ params }) {
   const [feedbackSavingWorker, setFeedbackSavingWorker] = useState('');
   const [invitingWorker, setInvitingWorker] = useState('');
   const [submittedRecommendationFeedback, setSubmittedRecommendationFeedback] = useState({});
+  const [pricingFeedback, setPricingFeedback] = useState(null);
+  const [pricingFeedbackSaving, setPricingFeedbackSaving] = useState(false);
+  const [disputes, setDisputes] = useState([]);
   const { push: showToast } = useToast();
+  const { t, tCategory, tCity, tUrgency, tBudget, tSkill, formatMoney } = useLanguage();
   const recommendationJobStatus = job?.status;
   const recommendationViewStatus = recommendationConsentJobId === id ? recommendationStatus : 'idle';
 
@@ -178,15 +188,28 @@ export default function JobDetailPage({ params }) {
           api.getJobById(id),
           api.getJobBids(id),
         ]);
-        setJob(jobData.job || jobData);
+        const loadedJob = jobData.job || jobData;
+        setJob(loadedJob);
         setBids(bidsData.bids || []);
+        if (loadedJob?.assignedWorker) {
+          api.getMyDisputes()
+            .then((data) => setDisputes(data.disputes || []))
+            .catch(() => {});
+        }
+        if (loadedJob?.pricingEstimate?.max > 0) {
+          api.getPricingFeedback(id)
+            .then((data) => setPricingFeedback(data.rating || null))
+            .catch(() => {});
+        }
       } catch (err) {
-        setError(err.message || 'Failed to load job details.');
+        setError(err.message || t('jobPage.loadError'));
       } finally {
         setIsLoading(false);
       }
     };
     load();
+    // t only supplies fallback error text; a language switch must not refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -200,12 +223,14 @@ export default function JobDetailPage({ params }) {
       })
       .catch((err) => {
         if (!isCurrent) return;
-        setRecommendationError(err.message || 'Could not load recommendations.');
+        setRecommendationError(err.message || t('jobPage.recLoadError'));
         setRecommendationStatus('error');
       });
     return () => {
       isCurrent = false;
     };
+    // t only supplies fallback error text; a language switch must not refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, recommendationJobStatus, recommendationConsentJobId, recommendationRetry]);
 
   useEffect(() => {
@@ -234,7 +259,7 @@ export default function JobDetailPage({ params }) {
     setActionMessage('');
     try {
       await api.acceptBid(bidId);
-      setActionMessage('Bid accepted! The worker has been hired.');
+      setActionMessage({ ok: true, text: t('jobPage.bidAccepted') });
       const [jobData, bidsData] = await Promise.all([
         api.getJobById(id),
         api.getJobBids(id),
@@ -242,7 +267,7 @@ export default function JobDetailPage({ params }) {
       setJob(jobData.job || jobData);
       setBids(bidsData.bids || []);
     } catch (err) {
-      setActionMessage(err.message || 'Failed to accept bid.');
+      setActionMessage({ ok: false, text: err.message || t('jobPage.acceptFailed') });
     } finally {
       setIsActing(false);
     }
@@ -256,9 +281,21 @@ export default function JobDetailPage({ params }) {
       const bidsData = await api.getJobBids(id);
       setBids(bidsData.bids || []);
     } catch (err) {
-      setActionMessage(err.message || 'Failed to decline bid.');
+      setActionMessage({ ok: false, text: err.message || t('jobPage.declineFailed') });
     } finally {
       setIsActing(false);
+    }
+  };
+
+  const handlePricingFeedback = async (rating) => {
+    setPricingFeedbackSaving(true);
+    try {
+      await api.submitPricingFeedback(id, rating);
+      setPricingFeedback(rating);
+    } catch (err) {
+      showToast(err.message || t('jobPage.pricingFeedbackFailed'), 'error');
+    } finally {
+      setPricingFeedbackSaving(false);
     }
   };
 
@@ -267,9 +304,9 @@ export default function JobDetailPage({ params }) {
     try {
       await api.submitRecommendationFeedback(id, { workerId, helpful });
       setSubmittedRecommendationFeedback((current) => ({ ...current, [workerId]: helpful }));
-      showToast('Thanks. Your recommendation feedback was saved.', 'success');
+      showToast(t('jobPage.recFeedbackSaved'), 'success');
     } catch (err) {
-      showToast(err.message || 'Unable to save recommendation feedback.', 'error');
+      showToast(err.message || t('jobPage.recFeedbackFailed'), 'error');
     } finally {
       setFeedbackSavingWorker('');
     }
@@ -286,23 +323,23 @@ export default function JobDetailPage({ params }) {
           String(item.worker._id) === workerId ? { ...item, invited: true } : item
         )),
       } : current);
-      showToast('Invitation sent. The worker can now submit a bid.', 'success');
+      showToast(t('jobPage.inviteSent'), 'success');
     } catch (err) {
-      showToast(err.message || 'Unable to invite this worker.', 'error');
+      showToast(err.message || t('jobPage.inviteFailed'), 'error');
     } finally {
       setInvitingWorker('');
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Delete this open job request? This cannot be undone.')) return;
+    if (!window.confirm(t('jobPage.deleteConfirm'))) return;
     setIsManaging(true);
     setActionMessage('');
     try {
       await api.deleteJob(id);
       router.push('/customer/my-jobs');
     } catch (err) {
-      setActionMessage(err.message || 'Failed to delete the job.');
+      setActionMessage({ ok: false, text: err.message || t('jobPage.deleteFailed') });
       setIsManaging(false);
     }
   };
@@ -313,9 +350,9 @@ export default function JobDetailPage({ params }) {
     try {
       const data = await api.completeJob(id);
       setJob(data.job || data);
-      setActionMessage('Job marked as completed.');
+      setActionMessage({ ok: true, text: t('jobPage.markedComplete') });
     } catch (err) {
-      setActionMessage(err.message || 'Failed to complete the job.');
+      setActionMessage({ ok: false, text: err.message || t('jobPage.completeFailed') });
     } finally {
       setIsManaging(false);
     }
@@ -324,11 +361,11 @@ export default function JobDetailPage({ params }) {
   const handleReviewSubmit = async (event) => {
     event.preventDefault();
     if (!reviewRating) {
-      showToast('Please choose a rating from 1 to 5 stars.', 'error');
+      showToast(t('jobPage.chooseRating'), 'error');
       return;
     }
     if (reviewComment.trim().length > 2000) {
-      showToast('Your review must be 2,000 characters or fewer.', 'error');
+      showToast(t('jobPage.reviewTooLong'), 'error');
       return;
     }
     setIsReviewing(true);
@@ -340,25 +377,25 @@ export default function JobDetailPage({ params }) {
       });
       setJob((current) => current ? { ...current, review: data.review } : current);
       setReviewSubmitted(true);
-      showToast('Thank you. Your rating and review were saved.', 'success');
+      showToast(t('jobPage.reviewSaved'), 'success');
     } catch (err) {
-      showToast(err.message || 'Unable to save your review.', 'error');
+      showToast(err.message || t('jobPage.reviewFailed'), 'error');
     } finally {
       setIsReviewing(false);
     }
   };
 
   if (isLoading) {
-    return <PageDataSkeleton label="Loading job details" rows={4} />;
+    return <PageDataSkeleton label={t('common.loading')} rows={4} />;
   }
 
   if (error || !job) {
     return (
       <div className="max-w-4xl mx-auto py-20 text-center space-y-4">
         <AlertCircle className="w-12 h-12 text-red-400 mx-auto" />
-        <p className="text-neutral-600">{error || 'Job not found.'}</p>
-        <Link href="/customer/my-jobs" className="inline-flex items-center gap-2 text-sm font-bold text-primary-600 hover:underline">
-          <ArrowLeft className="w-4 h-4" /> Back to My Jobs
+        <AutoText as="p" className="text-neutral-600" text={error || t('jobPage.notFound')} />
+        <Link href="/customer/my-jobs" className="inline-flex items-center gap-2 text-sm font-bold text-green-800 hover:underline">
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" /> {t('jobPage.backToJobs')}
         </Link>
       </div>
     );
@@ -372,24 +409,24 @@ export default function JobDetailPage({ params }) {
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       {/* Back */}
       <Link href="/customer/my-jobs" className="inline-flex items-center gap-2 text-sm font-bold text-neutral-500 hover:text-neutral-800 transition-colors">
-        <ArrowLeft className="w-4 h-4" /> Back to My Jobs
+        <ArrowLeft className="w-4 h-4 rtl:rotate-180" /> {t('jobPage.backToJobs')}
       </Link>
 
       {/* Job Header */}
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
         {job.images?.[0] && (
           <div className="h-48 w-full overflow-hidden">
-            <img src={api.getImageUrl(job.images[0])} alt={job.title} className="w-full h-full object-cover" />
+            <img src={api.getImageUrl(job.images[0])} alt="" className="w-full h-full object-cover" />
           </div>
         )}
         <div className="p-6 md:p-8">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-neutral-400 uppercase tracking-widest mb-1">{job.category}</p>
-              <h1 className="text-2xl font-black text-neutral-900">{job.title}</h1>
+              <p className="text-xs font-bold text-neutral-400 uppercase tracking-widest mb-1">{tCategory(job.category)}</p>
+              <AutoText as="h1" className="text-2xl font-black text-neutral-900" text={job.title} />
             </div>
             <span className={`shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border ${statusCfg.color}`}>
-              {statusCfg.label}
+              {t(statusCfg.label)}
             </span>
           </div>
 
@@ -402,8 +439,25 @@ export default function JobDetailPage({ params }) {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-200 text-red-600 font-bold text-sm hover:bg-red-50 disabled:opacity-50 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
-                Delete Request
+                {t('jobPage.deleteRequest')}
               </button>
+            )}
+            {job.status === 'open' && (
+              <EditJobButton
+                job={job}
+                onSaved={(saved) => {
+                  // Keep populated references; the update returns raw IDs.
+                  setJob((current) => ({ ...current, ...saved, customer: current.customer, assignedWorker: current.assignedWorker, acceptedBid: current.acceptedBid }));
+                  showToast(t('jobEdit.saved'), 'success');
+                }}
+              />
+            )}
+            {job.assignedWorker && ['active', 'completed'].includes(job.status) && (
+              <DisputeButton
+                jobId={id}
+                disputes={disputes}
+                onCreated={(dispute) => setDisputes((current) => [dispute, ...current])}
+              />
             )}
             {job.status === 'active' && (
               <button
@@ -413,31 +467,31 @@ export default function JobDetailPage({ params }) {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-hover disabled:opacity-50 transition-colors"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Mark Complete
+                {t('jobPage.markComplete')}
               </button>
             )}
           </div>
 
-          <p className="mt-4 text-neutral-600 leading-relaxed">{job.description}</p>
+          <AutoText as="p" className="mt-4 text-neutral-600 leading-relaxed whitespace-pre-line" text={job.description} />
 
           {job.status === 'completed' && job.assignedWorker && !reviewSubmitted && (
             <form onSubmit={handleReviewSubmit} className="mt-8 rounded-2xl border border-primary/15 bg-primary-subtle/40 p-5 md:p-6">
               <div className="flex flex-col gap-1">
-                <h2 className="text-lg font-black text-text-primary">How was your experience?</h2>
+                <h2 className="text-lg font-black text-text-primary">{t('jobPage.experienceTitle')}</h2>
                 <p className="text-sm font-medium text-text-secondary">
-                  Rate {job.assignedWorker.name || 'your professional'} and share feedback to help the Serviqo community.
+                  {t('jobPage.experienceBody', { name: job.assignedWorker.name || t('payments.worker') })}
                 </p>
               </div>
               <fieldset className="mt-5">
-                <legend className="text-sm font-bold text-text-primary">Your rating</legend>
-                <div className="mt-2 flex items-center gap-1" role="radiogroup" aria-label="Worker rating">
+                <legend className="text-sm font-bold text-text-primary">{t('jobPage.yourRating')}</legend>
+                <div className="mt-2 flex items-center gap-1" role="radiogroup" aria-label={t('jobPage.yourRating')}>
                   {[1, 2, 3, 4, 5].map((rating) => (
                     <button
                       key={rating}
                       type="button"
                       role="radio"
                       aria-checked={reviewRating === rating}
-                      aria-label={`${rating} star${rating === 1 ? '' : 's'}`}
+                      aria-label={t('jobPage.stars', { count: rating })}
                       onClick={() => setReviewRating(rating)}
                       className="rounded-lg p-1 transition-transform hover:scale-110 focus:outline-none focus:ring-4 focus:ring-primary/15"
                     >
@@ -447,7 +501,7 @@ export default function JobDetailPage({ params }) {
                 </div>
               </fieldset>
               <label htmlFor="job-review" className="mt-5 block text-sm font-bold text-text-primary">
-                Review <span className="font-medium text-text-tertiary">(optional)</span>
+                {t('jobPage.review')} <span className="font-medium text-text-tertiary">({t('jobPage.optional')})</span>
               </label>
               <textarea
                 id="job-review"
@@ -455,7 +509,7 @@ export default function JobDetailPage({ params }) {
                 onChange={(event) => setReviewComment(event.target.value)}
                 maxLength={2000}
                 rows={4}
-                placeholder="Tell the worker what went well..."
+                placeholder={t('jobPage.reviewPlaceholder')}
                 className="mt-2 w-full resize-y rounded-xl border border-border bg-white px-4 py-3 text-sm font-medium text-text-primary outline-none transition-all focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
               <div className="mt-3 flex items-center justify-between gap-4">
@@ -466,7 +520,7 @@ export default function JobDetailPage({ params }) {
                   className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" />
-                  {isReviewing ? 'Saving...' : 'Submit Review'}
+                  {isReviewing ? t('jobEdit.saving') : t('jobPage.submitReview')}
                 </button>
               </div>
             </form>
@@ -474,15 +528,15 @@ export default function JobDetailPage({ params }) {
 
           {job.status === 'completed' && (reviewSubmitted || job.review) && (
             <div className="mt-8 rounded-2xl border border-success/20 bg-success-light p-5">
-              <h2 className="text-lg font-black text-text-primary">Review submitted</h2>
-              <div className="mt-2 flex items-center gap-1" aria-label={`${job.review?.rating || reviewRating} out of 5 stars`}>
+              <h2 className="text-lg font-black text-text-primary">{t('jobPage.reviewSubmitted')}</h2>
+              <div className="mt-2 flex items-center gap-1" aria-label={t('jobPage.outOfFive', { count: job.review?.rating || reviewRating })}>
                 {[1, 2, 3, 4, 5].map((rating) => (
                   <Star key={rating} className={`h-5 w-5 ${rating <= (job.review?.rating || reviewRating) ? 'fill-warning text-warning' : 'text-neutral-300'}`} />
                 ))}
               </div>
               {(job.review?.comment || reviewComment) && (
                 <p className="mt-2 text-sm font-medium italic text-text-secondary">
-                  &quot;{job.review?.comment || reviewComment}&quot;
+                  &quot;<AutoText text={job.review?.comment || reviewComment} />&quot;
                 </p>
               )}
             </div>
@@ -492,61 +546,81 @@ export default function JobDetailPage({ params }) {
             <div className="flex items-center gap-2 text-sm text-neutral-600">
               <MapPin className="w-4 h-4 text-neutral-400 shrink-0" />
               <span className="font-medium">
-                {job.location?.area ? `${job.location.area}, ` : ''}{job.location?.city}
+                {job.location?.area ? <><AutoText text={job.location.area} />{t('jobPage.sep')}</> : ''}{tCity(job.location?.city)}
               </span>
             </div>
             <div className="flex items-center gap-2 text-sm text-neutral-600">
               <Tag className="w-4 h-4 text-neutral-400 shrink-0" />
-              <span className="font-medium">{job.budgetRange}</span>
+              <span className="font-medium">{tBudget(job.budgetRange)}</span>
             </div>
             <div className="flex items-center gap-2 text-sm text-neutral-600">
               <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
-              <span className="font-medium capitalize">{job.urgency}</span>
+              <span className="font-medium capitalize">{tUrgency(job.urgency)}</span>
             </div>
           </div>
+          {job.pricingEstimate?.max > 0 && (
+            <PricingGuidance
+              className="mt-6"
+              title={t('jobPage.priceGuidanceTitle')}
+              estimate={job.pricingEstimate}
+              collapsibleDrivers
+              feedback={pricingFeedback}
+              onFeedback={bids.length > 0 ? handlePricingFeedback : undefined}
+              feedbackPending={pricingFeedbackSaving}
+            />
+          )}
 
           {job.images?.length > 1 && (
             <div className="flex gap-2 mt-4 overflow-x-auto pb-1">
               {job.images.map((img, i) => (
-                <img key={i} src={api.getImageUrl(img)} alt={`Photo ${i + 1}`} className="w-20 h-20 rounded-xl object-cover shrink-0 border border-neutral-200" />
+                <img key={i} src={api.getImageUrl(img)} alt={t('jobPage.photoN', { n: i + 1 })} className="w-20 h-20 rounded-xl object-cover shrink-0 border border-neutral-200" />
               ))}
             </div>
           )}
         </div>
       </div>
 
+      <PaymentPanel
+        jobId={id}
+        jobStatus={job.status}
+        onPaid={() => {
+          setJob((current) => (current ? { ...current, paymentStatus: 'paid' } : current));
+          showToast(t('payments.success'), 'success');
+        }}
+      />
+
       {job.status === 'open' && (
-        <section className="overflow-hidden rounded-3xl border border-primary-100 bg-white shadow-lg shadow-primary-950/5" aria-labelledby="worker-recommendations-heading">
-          <div className="flex flex-col gap-4 border-b border-primary-100 bg-gradient-to-br from-primary-50 to-cyan-50/60 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
+        <section className="overflow-hidden rounded-3xl border border-green-100 bg-white shadow-lg shadow-green-900/5" aria-labelledby="worker-recommendations-heading">
+          <div className="flex flex-col gap-4 border-b border-green-100 bg-green-50 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-gradient-to-br from-primary-600 to-cyan-500 p-3 text-white shadow-lg shadow-primary-600/20">
+              <div className="rounded-2xl bg-green-800 p-3 text-white shadow-lg shadow-green-800/20">
                 <Sparkles className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-primary-700">
-                  Smart job matching
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-green-700">
+                  {t('jobPage.recEyebrow')}
                 </p>
                 <h2 id="worker-recommendations-heading" className="mt-1 text-xl font-black tracking-tight text-neutral-900 sm:text-2xl">
-                  Find the right professional
+                  {t('jobPage.recTitle')}
                 </h2>
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-600">
-                  Compare verified workers by service fit, skills, experience, reviews, availability, and location.
+                  {t('jobPage.recSubtitle')}
                 </p>
               </div>
             </div>
             {recommendationViewStatus === 'ready' && (
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 <span className="rounded-full border border-neutral-200 bg-white/90 px-3 py-1.5 text-xs font-bold text-neutral-600">
-                  {recommendationData?.recommendations?.length || 0} matches
+                  {t('jobPage.matches', { count: recommendationData?.recommendations?.length || 0 })}
                 </span>
                 {recommendationData?.analysisMode === 'gemini_hybrid' && (
-                  <span className="rounded-full border border-primary-100 bg-white px-3 py-1.5 text-xs font-bold text-primary-700">
-                    AI + profile matching
+                  <span className="rounded-full border border-green-100 bg-white px-3 py-1.5 text-xs font-bold text-green-700">
+                    {t('jobPage.aiMatching')}
                   </span>
                 )}
                 {recommendationData?.analysisMode === 'keyword_fallback' && (
                   <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
-                    Basic matching (AI temporarily unavailable)
+                    {t('jobPage.basicMatching')}
                   </span>
                 )}
               </div>
@@ -554,13 +628,13 @@ export default function JobDetailPage({ params }) {
           </div>
 
           {recommendationViewStatus === 'loading' && (
-            <div className="p-5 sm:p-7" role="status" aria-label="Finding recommended workers">
-              <div className="flex items-start gap-4 rounded-2xl border border-primary-100 bg-primary-50/60 p-4 sm:p-5">
-                <span className="mt-0.5 h-6 w-6 shrink-0 animate-spin rounded-full border-[3px] border-primary-200 border-t-primary-700" />
+            <div className="p-5 sm:p-7" role="status" aria-label={t('jobPage.findingTitle')}>
+              <div className="flex items-start gap-4 rounded-2xl border border-green-100 bg-green-50/60 p-4 sm:p-5">
+                <span className="mt-0.5 h-6 w-6 shrink-0 animate-spin rounded-full border-[3px] border-green-200 border-t-green-700" />
                 <div>
-                  <p className="font-bold text-neutral-900">Finding the best-fit workers</p>
+                  <p className="font-bold text-neutral-900">{t('jobPage.findingTitle')}</p>
                   <p className="mt-1 text-sm leading-relaxed text-neutral-600">
-                    Comparing verified profiles and job requirements. If AI matching takes too long, basic matching will finish automatically.
+                    {t('jobPage.findingBody')}
                   </p>
                 </div>
               </div>
@@ -586,18 +660,18 @@ export default function JobDetailPage({ params }) {
             <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
               <div>
                 <div className="flex flex-wrap gap-2">
-                  {['Verified profiles', 'Skill relevance', 'Ratings & availability'].map((label) => (
+                  {['jobPage.chipVerified', 'jobPage.chipSkills', 'jobPage.chipRatings'].map((label) => (
                     <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600">
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                      {label}
+                      {t(label)}
                     </span>
                   ))}
                 </div>
                 <p className="mt-4 max-w-3xl text-sm leading-relaxed text-neutral-600">
-                  Serviqo compares your request with verified worker profiles. Job details and service/skill terms may be sent to Google Gemini for matching; common phone, email, and CNIC patterns are removed first. Names, contact details, account IDs, and identity documents are not sent. Avoid including sensitive personal information in your description.
+                  {t('jobPage.privacyNote')}
                 </p>
                 <p className="mt-2 text-xs font-medium text-neutral-500">
-                  Match scores indicate relative fit, not a probability or guarantee.
+                  {t('jobPage.scoreNote')}
                 </p>
               </div>
               <button
@@ -608,11 +682,11 @@ export default function JobDetailPage({ params }) {
                   setRecommendationStatus('loading');
                   setRecommendationConsentJobId(id);
                 }}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl !bg-primary px-6 py-3 text-sm font-bold text-white shadow-md shadow-primary/20 transition hover:bg-primary-700 focus:outline-none focus:ring-4 focus:ring-primary-200"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl !bg-primary px-6 py-3 text-sm font-bold text-white shadow-md shadow-primary/20 transition hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-200"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Find matching workers
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                {t('jobPage.findWorkers')}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -620,8 +694,8 @@ export default function JobDetailPage({ params }) {
           {recommendationViewStatus === 'error' && (
             <div className="flex flex-col gap-4 p-5 sm:p-7 sm:flex-row sm:items-center sm:justify-between" role="alert">
               <div>
-                <p className="font-bold text-neutral-900">We couldn’t load recommendations</p>
-                <p className="mt-1 text-sm text-neutral-600">{recommendationError}</p>
+                <p className="font-bold text-neutral-900">{t('jobPage.recLoadError')}</p>
+                <AutoText as="p" className="mt-1 text-sm text-neutral-600" text={recommendationError} />
               </div>
               <button
                 type="button"
@@ -633,7 +707,7 @@ export default function JobDetailPage({ params }) {
                 className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-bold text-neutral-700 transition hover:bg-neutral-50"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Try again
+                {t('common.retry')}
               </button>
             </div>
           )}
@@ -643,17 +717,17 @@ export default function JobDetailPage({ params }) {
               <div className="p-4 sm:p-6">
                 <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <h3 className="text-base font-extrabold text-neutral-900">Your best matches</h3>
-                    <p className="mt-1 text-xs text-neutral-500">Ranked by how closely each profile fits this request.</p>
+                    <h3 className="text-base font-extrabold text-neutral-900">{t('jobPage.bestMatches')}</h3>
+                    <p className="mt-1 text-xs text-neutral-500">{t('jobPage.rankedBy')}</p>
                   </div>
-                  <span className="text-xs font-semibold text-neutral-500">Top {recommendationData.recommendations.length} verified workers</span>
+                  <span className="text-xs font-semibold text-neutral-500">{t('jobPage.topVerified', { count: recommendationData.recommendations.length })}</span>
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                 {recommendationData.recommendations.map(({ worker, score, reasons, feedback, invited }, index) => {
                   const workerId = String(worker._id);
                   const submittedFeedback = submittedRecommendationFeedback[workerId];
                   return (
-                    <article key={workerId} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-primary-200 hover:shadow-md sm:p-5">
+                    <article key={workerId} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-green-200 hover:shadow-md sm:p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                         <img
                           src={worker.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(worker.name || 'W')}&background=1E3A8A&color=fff`}
@@ -663,41 +737,41 @@ export default function JobDetailPage({ params }) {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <span className="mb-1 inline-flex rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-primary-700">
-                                Match #{index + 1}
+                              <span className="mb-1 inline-flex rounded-full bg-green-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-green-700">
+                                {t('jobPage.matchN', { n: index + 1 })}
                               </span>
-                              <Link href={`/workers/${workerId}`} className="font-bold text-neutral-900 hover:text-primary-700 hover:underline">
+                              <Link href={`/workers/${workerId}`} className="font-bold text-neutral-900 hover:text-green-700 hover:underline">
                                 {worker.name}
                               </Link>
                               <p className="mt-1 text-sm text-neutral-500">
-                                {[worker.serviceCategory, worker.city].filter(Boolean).join(' · ')}
+                                {[tCategory(worker.serviceCategory), tCity(worker.city)].filter(Boolean).join(' · ')}
                               </p>
                             </div>
-                            <div className="rounded-xl bg-primary-50 px-3 py-2 text-left sm:text-right">
-                              <span className="text-xl font-black text-primary-700">{Math.round(score)}%</span>
-                              <p className="text-[10px] font-bold uppercase tracking-wide text-primary-500">Fit score</p>
+                            <div className="rounded-xl bg-green-50 px-3 py-2 text-start sm:text-end">
+                              <span className="text-xl font-black text-green-700">{Math.round(score)}%</span>
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-green-800">{t('jobPage.fitScore')}</p>
                             </div>
                           </div>
 
-                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-100" aria-label={`Match score ${Math.round(score)} percent`}>
-                            <div className="h-full rounded-full bg-primary-500" style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
+                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-100" aria-label={t('jobPage.matchScoreAria', { score: Math.round(score) })}>
+                            <div className="h-full rounded-full bg-green-800" style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
                           </div>
 
                           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-600">
                             <span className="inline-flex items-center gap-1">
                               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
-                              {Number(worker.rating || 0).toFixed(1)} ({worker.totalReviews || 0} reviews)
+                              {Number(worker.rating || 0).toFixed(1)} ({t('jobPage.reviewsCount', { count: worker.totalReviews || 0 })})
                             </span>
-                            <span>{worker.experience || 0} years’ experience</span>
-                            <span>{worker.completedJobs || 0} completed jobs</span>
-                            {worker.hourlyRate > 0 && <span>{worker.hourlyRate.toLocaleString()} PKR/hour</span>}
+                            <span>{t('jobPage.yearsExperience', { count: worker.experience || 0 })}</span>
+                            <span>{t('jobPage.completedJobs', { count: worker.completedJobs || 0 })}</span>
+                            {worker.hourlyRate > 0 && <span>{t('jobPage.perHour', { amount: formatMoney(worker.hourlyRate) })}</span>}
                           </div>
 
                           {Array.isArray(worker.skills) && worker.skills.length > 0 && (
                             <div className="mt-3 flex flex-wrap gap-2">
                               {worker.skills.slice(0, 5).map((skill) => (
                                 <span key={skill} className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600">
-                                  {skill}
+                                  {tSkill(skill)}
                                 </span>
                               ))}
                             </div>
@@ -705,23 +779,23 @@ export default function JobDetailPage({ params }) {
 
                           {Array.isArray(reasons) && reasons.length > 0 && (
                             <ul className="mt-3 space-y-1 text-sm text-neutral-600">
-                              {reasons.map((reason) => <li key={reason}>• {reason}</li>)}
+                              {reasons.map((reason) => <li key={reason}>• <AutoText text={reason} /></li>)}
                             </ul>
                           )}
 
                           <div className="mt-4 flex flex-wrap items-center gap-2">
                             <Link
                               href={`/workers/${workerId}`}
-                              className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-primary-700"
+                              className="rounded-xl bg-green-800 px-4 py-2 text-sm font-bold text-white transition hover:bg-green-700"
                             >
-                              View profile
+                              {t('jobPage.viewProfile')}
                             </Link>
                             <Link
                               href={`/customer/messages?participantId=${encodeURIComponent(workerId)}&jobId=${encodeURIComponent(id)}`}
-                              className="inline-flex items-center gap-2 rounded-xl border border-primary-200 px-4 py-2 text-sm font-bold text-primary-700 transition hover:bg-primary-50"
+                              className="inline-flex items-center gap-2 rounded-xl border border-green-200 px-4 py-2 text-sm font-bold text-green-700 transition hover:bg-green-50"
                             >
                               <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                              Message worker
+                              {t('jobPage.messageWorker')}
                             </Link>
                             <button
                               type="button"
@@ -729,12 +803,12 @@ export default function JobDetailPage({ params }) {
                               disabled={Boolean(invitingWorker) || invited || job.status !== 'open'}
                               className="rounded-xl border border-emerald-200 px-4 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                              {invited ? 'Invited to bid' : invitingWorker === workerId ? 'Sending invite…' : 'Invite to bid'}
+                              {invited ? t('jobPage.invited') : invitingWorker === workerId ? t('jobPage.inviting') : t('jobPage.invite')}
                             </button>
-                            <span className="ml-1 text-xs text-neutral-500">Was this recommendation useful?</span>
+                            <span className="ms-1 text-xs text-neutral-500">{t('jobPage.recUseful')}</span>
                             <button
                               type="button"
-                              aria-label={`Mark ${worker.name}'s recommendation helpful`}
+                              aria-label={t('jobPage.markHelpful', { name: worker.name })}
                               aria-pressed={submittedFeedback === true}
                               disabled={feedbackSavingWorker === workerId}
                               onClick={() => handleRecommendationFeedback(workerId, true)}
@@ -744,7 +818,7 @@ export default function JobDetailPage({ params }) {
                             </button>
                             <button
                               type="button"
-                              aria-label={`Mark ${worker.name}'s recommendation not helpful`}
+                              aria-label={t('jobPage.markNotHelpful', { name: worker.name })}
                               aria-pressed={submittedFeedback === false}
                               disabled={feedbackSavingWorker === workerId}
                               onClick={() => handleRecommendationFeedback(workerId, false)}
@@ -753,7 +827,7 @@ export default function JobDetailPage({ params }) {
                               <ThumbsDown className="h-4 w-4" aria-hidden="true" />
                             </button>
                             <span className="text-[11px] text-neutral-400">
-                              {feedback?.helpful || 0} helpful · {feedback?.notHelpful || 0} not helpful
+                              {t('jobPage.helpfulCounts', { helpful: feedback?.helpful || 0, notHelpful: feedback?.notHelpful || 0 })}
                             </span>
                           </div>
                         </div>
@@ -766,9 +840,9 @@ export default function JobDetailPage({ params }) {
             ) : (
               <div className="p-6 sm:p-8">
                 <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-5">
-                  <h3 className="font-bold text-neutral-900">No matching workers found yet</h3>
+                  <h3 className="font-bold text-neutral-900">{t('jobPage.noMatchesTitle')}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-neutral-600">
-                    There are no verified workers in this service category at the moment. You can still review proposals as they arrive.
+                    {t('jobPage.noMatchesBody')}
                   </p>
                   <button
                     type="button"
@@ -780,7 +854,7 @@ export default function JobDetailPage({ params }) {
                     className="mt-4 inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-bold text-neutral-700 transition hover:bg-neutral-100"
                   >
                     <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                    Search again
+                    {t('jobPage.searchAgain')}
                   </button>
                 </div>
               </div>
@@ -792,15 +866,15 @@ export default function JobDetailPage({ params }) {
       {/* Action message */}
       {actionMessage && (
         <div className={`p-4 rounded-2xl flex items-center gap-3 text-sm font-medium ${
-          actionMessage.includes('accepted') || actionMessage.includes('hired')
+          actionMessage.ok
             ? 'bg-emerald-50 border border-emerald-100 text-emerald-700'
             : 'bg-red-50 border border-red-100 text-red-700'
         }`}>
-          {actionMessage.includes('accepted') || actionMessage.includes('hired')
+          {actionMessage.ok
             ? <CheckCircle2 className="w-5 h-5 shrink-0" />
             : <AlertCircle className="w-5 h-5 shrink-0" />
           }
-          {actionMessage}
+          <AutoText text={actionMessage.text} />
         </div>
       )}
 
@@ -808,15 +882,15 @@ export default function JobDetailPage({ params }) {
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
           <h2 className="text-lg font-bold text-neutral-900">
-            Proposals Received
+            {t('jobPage.proposals')}
           </h2>
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-primary-600 bg-primary-50 px-3 py-1 rounded-full">
-              {bids.length} total
+            <span className="text-sm font-bold text-green-800 bg-green-50 px-3 py-1 rounded-full">
+              {t('jobPage.totalCount', { count: bids.length })}
             </span>
             {pendingBids.length > 0 && job.status === 'open' && (
               <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full animate-pulse">
-                {pendingBids.length} pending
+                {t('jobPage.pendingCount', { count: pendingBids.length })}
               </span>
             )}
           </div>
@@ -827,8 +901,8 @@ export default function JobDetailPage({ params }) {
             <div className="w-16 h-16 bg-neutral-50 rounded-full flex items-center justify-center mx-auto">
               <Briefcase className="w-7 h-7 text-neutral-300" />
             </div>
-            <p className="text-neutral-500 font-medium">No proposals yet.</p>
-            <p className="text-sm text-neutral-400">Workers will bid on your job soon. Check back later.</p>
+            <p className="text-neutral-500 font-medium">{t('jobPage.noProposals')}</p>
+            <p className="text-sm text-neutral-400">{t('jobPage.noProposalsBody')}</p>
           </div>
         ) : (
           <div className="p-4 md:p-6 space-y-4">
@@ -849,6 +923,7 @@ export default function JobDetailPage({ params }) {
                   jobId={id}
                   jobStatus={job.status}
                   acceptedBidId={acceptedBidId}
+                  pricingEstimate={job.pricingEstimate}
                   onAccept={handleAccept}
                   onReject={handleReject}
                   isActing={isActing}
@@ -861,17 +936,17 @@ export default function JobDetailPage({ params }) {
 
       {/* Job Active Notice */}
       {job.status === 'active' && (
-        <div className="p-5 bg-primary-50 border border-primary-100 rounded-2xl flex items-start gap-4">
-          <div className="p-2 bg-primary-100 rounded-xl shrink-0">
-            <CheckCircle2 className="w-5 h-5 text-primary-600" />
+        <div className="p-5 bg-green-50 border border-green-100 rounded-2xl flex items-start gap-4">
+          <div className="p-2 bg-green-100 rounded-xl shrink-0">
+            <CheckCircle2 className="w-5 h-5 text-green-800" />
           </div>
           <div>
-            <p className="font-bold text-neutral-900">Worker Hired</p>
+            <p className="font-bold text-neutral-900">{t('jobPage.workerHired')}</p>
             <p className="text-sm text-neutral-600 mt-1">
-              A worker has been hired for this job. Use the chat to coordinate and track progress.
+              {t('jobPage.workerHiredBody')}
             </p>
-            <Link href="/customer/messages" className="inline-flex items-center gap-1 text-sm font-bold text-primary-600 mt-3 hover:underline">
-              Open Messages <ChevronRight className="w-4 h-4" />
+            <Link href="/customer/messages" className="inline-flex items-center gap-1 text-sm font-bold text-green-800 mt-3 hover:underline">
+              {t('jobPage.openMessages')} <ChevronRight className="w-4 h-4 rtl:rotate-180" />
             </Link>
           </div>
         </div>

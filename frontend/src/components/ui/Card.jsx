@@ -60,7 +60,7 @@ const CardHeader = ({ children, action, className = '', ...props }) => (
     {...props}
   >
     <div className="flex-1">{children}</div>
-    {action && <div className="ml-4 flex-shrink-0">{action}</div>}
+    {action && <div className="ms-4 flex-shrink-0">{action}</div>}
   </div>
 );
 
@@ -129,8 +129,8 @@ export const JobCard = ({
       <h3 className="text-h3 text-text-primary flex-1">{title}</h3>
       {status && (
         <span className={`
-          px-2 py-1 text-caption font-semibold rounded-md ml-3 flex-shrink-0
-          ${status === 'Active' ? 'bg-accent-subtle text-accent' : 'bg-warning-light text-warning'}
+          px-2 py-1 text-caption font-semibold rounded-md ms-3 flex-shrink-0
+          ${status === 'Active' ? 'bg-accent-subtle text-green-700' : 'bg-warning-light text-warning'}
         `}>
           {status}
         </span>

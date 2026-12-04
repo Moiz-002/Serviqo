@@ -5,13 +5,27 @@ const qrcode = require('qrcode-terminal');
 const {
   default: makeWASocket,
   DisconnectReason,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
 } = require('@whiskeysockets/baileys');
 
+const CONNECT_TIMEOUT_MS = Number(process.env.WHATSAPP_CONNECT_TIMEOUT_MS) || 20000;
+const MAX_BACKOFF_MS = 60000;
+
 let socket;
 let reconnectTimer;
-let connectionState = 'closed';
+let connecting;
+let connectionState = 'closed'; // closed | connecting | qr | open | logged_out | replaced
 let connectionWaiters = [];
+let reconnectAttempts = 0;
+let lastDisconnect = null;
+let lastSendError = null;
+let connectedAt = null;
+let waVersion = null;
+
+const DISCONNECT_NAMES = Object.fromEntries(
+  Object.entries(DisconnectReason).map(([name, code]) => [code, name]),
+);
 
 function isEnabled() {
   return process.env.WHATSAPP_OTP_ENABLED === 'true';
@@ -21,76 +35,139 @@ function getAuthDirectory() {
   return path.resolve(process.env.WHATSAPP_AUTH_DIR || './auth_info_baileys');
 }
 
-async function connectWhatsApp() {
-  if (!isEnabled() || socket) return;
-
-  const authDirectory = getAuthDirectory();
-  fs.mkdirSync(authDirectory, { recursive: true });
-  const { state, saveCreds } = await useMultiFileAuthState(authDirectory);
-
-  socket = makeWASocket({
-    auth: state,
-    logger: pino({ level: 'silent' }),
-  });
-  connectionState = 'connecting';
-
-  socket.ev.on('creds.update', saveCreds);
-  socket.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr) {
-      console.log('Scan this QR code with the WhatsApp number used for OTP delivery:');
-      qrcode.generate(qr, { small: true });
-    }
-
-    if (connection === 'open') {
-      connectionState = 'open';
-      connectionWaiters.forEach(({ resolve }) => resolve());
-      connectionWaiters = [];
-      console.log('WhatsApp OTP service connected');
-    }
-
-    if (connection === 'close') {
-      connectionState = 'closed';
-      const closeError = new Error('WhatsApp connection closed');
-      connectionWaiters.forEach(({ reject }) => reject(closeError));
-      connectionWaiters = [];
-      socket = undefined;
-      const statusCode = lastDisconnect?.error?.output?.statusCode;
-      if (statusCode !== DisconnectReason.loggedOut) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(() => {
-          connectWhatsApp().catch((error) => {
-            console.error('WhatsApp reconnect failed:', error.message);
-          });
-        }, 2000);
-      } else {
-        console.error('WhatsApp session logged out. Delete the auth directory and scan again.');
-      }
-    }
-  });
+function settleWaiters(error) {
+  const waiters = connectionWaiters;
+  connectionWaiters = [];
+  waiters.forEach(({ resolve, reject }) => (error ? reject(error) : resolve()));
 }
 
-function waitForConnection(timeoutMs = 30000) {
+function scheduleReconnect() {
+  clearTimeout(reconnectTimer);
+  reconnectAttempts += 1;
+  const delay = Math.min(MAX_BACKOFF_MS, 2000 * 2 ** Math.min(reconnectAttempts - 1, 5));
+  reconnectTimer = setTimeout(() => {
+    connectWhatsApp().catch((error) => console.error('WhatsApp reconnect failed:', error.message));
+  }, delay);
+  reconnectTimer.unref?.();
+}
+
+// WhatsApp rejects clients that announce an old web version (the connection
+// closes with 405 before a QR or session is accepted), so ask for the
+// current version instead of relying on the one bundled with the package.
+async function resolveWaVersion() {
+  if (waVersion) return waVersion;
+  try {
+    const latest = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(8000) });
+    if (latest?.version) waVersion = latest.version;
+  } catch {
+    // Fall back to the version bundled with Baileys.
+  }
+  return waVersion;
+}
+
+async function connectWhatsApp() {
+  if (!isEnabled() || socket) return;
+  if (connecting) return connecting;
+
+  connecting = (async () => {
+    const authDirectory = getAuthDirectory();
+    fs.mkdirSync(authDirectory, { recursive: true });
+    const { state, saveCreds } = await useMultiFileAuthState(authDirectory);
+    const version = await resolveWaVersion();
+
+    const sock = makeWASocket({
+      auth: state,
+      logger: pino({ level: 'silent' }),
+      ...(version && { version }),
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+    });
+    socket = sock;
+    connectionState = 'connecting';
+
+    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('connection.update', ({ connection, lastDisconnect: closeInfo, qr }) => {
+      if (socket !== sock) return; // An older socket closing after a reconnect.
+
+      if (qr) {
+        connectionState = 'qr';
+        console.log('Scan this QR code with the WhatsApp number used for OTP delivery (WhatsApp > Linked devices):');
+        qrcode.generate(qr, { small: true });
+      }
+
+      if (connection === 'open') {
+        connectionState = 'open';
+        connectedAt = new Date();
+        reconnectAttempts = 0;
+        lastSendError = null;
+        settleWaiters();
+        console.log('WhatsApp OTP service connected');
+      }
+
+      if (connection === 'close') {
+        socket = undefined;
+        const statusCode = closeInfo?.error?.output?.statusCode;
+        const reason = DISCONNECT_NAMES[statusCode] || closeInfo?.error?.message || 'unknown';
+        lastDisconnect = { statusCode: statusCode ?? null, reason, at: new Date() };
+
+        if (statusCode === DisconnectReason.loggedOut) {
+          connectionState = 'logged_out';
+          settleWaiters(new Error('WhatsApp session was logged out. Delete the auth folder and scan a new QR code.'));
+          console.error(`WhatsApp session logged out. Delete ${getAuthDirectory()} and restart the backend to scan a new QR code.`);
+          return;
+        }
+        if (statusCode === DisconnectReason.connectionReplaced) {
+          // Another process opened the same session (a second backend, or the
+          // same auth folder on another machine). Reconnecting here would just
+          // kick that one off in a loop.
+          connectionState = 'replaced';
+          settleWaiters(new Error('This WhatsApp session was opened somewhere else.'));
+          console.error('WhatsApp session was opened by another process using the same auth folder. Only one backend can use a session.');
+          return;
+        }
+
+        connectionState = 'closed';
+        console.warn(`WhatsApp connection closed (${statusCode ?? '-'} ${reason}); reconnecting.`);
+        // 515 (restartRequired) after pairing is expected and is not an error.
+        if (statusCode !== DisconnectReason.restartRequired) {
+          settleWaiters(new Error(`WhatsApp connection closed: ${reason}`));
+        }
+        scheduleReconnect();
+      }
+    });
+  })();
+
+  try {
+    await connecting;
+  } finally {
+    connecting = undefined;
+  }
+}
+
+function waitForConnection(timeoutMs = CONNECT_TIMEOUT_MS) {
   if (connectionState === 'open' && socket) return Promise.resolve();
+  if (connectionState === 'logged_out') {
+    return Promise.reject(new Error('WhatsApp session is logged out. Delete the auth folder and scan a new QR code.'));
+  }
+  if (connectionState === 'qr') {
+    return Promise.reject(new Error('WhatsApp is waiting for its QR code to be scanned in the backend terminal.'));
+  }
+  // Not connected and no retry pending (e.g. replaced): try again now.
   if (!socket) {
-    return Promise.reject(new Error('WhatsApp OTP service is not connected. Start the backend and scan its QR code.'));
+    clearTimeout(reconnectTimer);
+    connectWhatsApp().catch((error) => console.error('WhatsApp connect failed:', error.message));
   }
 
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      connectionWaiters = connectionWaiters.filter((waiter) => waiter.resolve !== resolve);
-      reject(new Error('WhatsApp is not connected. Scan the QR code in the backend terminal.'));
+    const waiter = {
+      resolve: () => { clearTimeout(timer); resolve(); },
+      reject: (error) => { clearTimeout(timer); reject(error); },
+    };
+    const timer = setTimeout(() => {
+      connectionWaiters = connectionWaiters.filter((item) => item !== waiter);
+      reject(new Error(`WhatsApp did not connect within ${Math.round(timeoutMs / 1000)}s (state: ${connectionState}).`));
     }, timeoutMs);
-
-    connectionWaiters.push({
-      resolve: () => {
-        clearTimeout(timeout);
-        resolve();
-      },
-      reject: (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      },
-    });
+    connectionWaiters.push(waiter);
   });
 }
 
@@ -98,21 +175,57 @@ async function startWhatsAppOtp() {
   if (isEnabled()) await connectWhatsApp();
 }
 
+function toWhatsAppNumber(phone) {
+  let digits = String(phone).replace(/\D/g, '');
+  if (/^03\d{9}$/.test(digits)) digits = `92${digits.slice(1)}`; // 0300 1234567
+  if (/^3\d{9}$/.test(digits)) digits = `92${digits}`; // 300 1234567
+  if (/^0092\d{10}$/.test(digits)) digits = digits.slice(2); // 0092 300 1234567
+  return digits;
+}
+
 async function sendWhatsAppOtp(phone, otp) {
   if (!isEnabled()) return;
-  await waitForConnection();
-
-  const cleanPhone = String(phone).replace(/\D/g, '');
-  if (!/^\d{8,15}$/.test(cleanPhone)) {
+  const number = toWhatsAppNumber(phone);
+  if (!/^\d{8,15}$/.test(number)) {
     throw new Error('Invalid phone number for WhatsApp delivery');
   }
 
-  const message = await socket.sendMessage(`${cleanPhone}@s.whatsapp.net`, {
-    text: `Your Serviqo verification code is: *${otp}*\nThis code expires in 10 minutes. Do not share it with anyone.`,
-  });
-  if (!message?.key?.id) {
-    throw new Error('WhatsApp did not confirm the OTP message');
+  try {
+    await waitForConnection();
+
+    const [account] = await socket.onWhatsApp(number).catch(() => []);
+    if (account && account.exists === false) {
+      const error = new Error('This number is not on WhatsApp');
+      error.code = 'NOT_ON_WHATSAPP';
+      throw error;
+    }
+    const jid = account?.jid || `${number}@s.whatsapp.net`;
+
+    const message = await socket.sendMessage(jid, {
+      text: `Your Serviqo verification code is: *${otp}*\nThis code expires in 10 minutes. Do not share it with anyone.`,
+    });
+    if (!message?.key?.id) {
+      throw new Error('WhatsApp did not confirm the OTP message');
+    }
+    lastSendError = null;
+  } catch (error) {
+    lastSendError = { message: error.message, at: new Date() };
+    throw error;
   }
 }
 
-module.exports = { startWhatsAppOtp, sendWhatsAppOtp };
+/** Connection details for /api/health and troubleshooting. No secrets. */
+function getWhatsAppStatus() {
+  if (!isEnabled()) return { enabled: false };
+  return {
+    enabled: true,
+    state: connectionState,
+    connectedAt,
+    lastDisconnect,
+    lastSendError,
+    reconnectAttempts,
+    webVersion: waVersion ? waVersion.join('.') : 'bundled',
+  };
+}
+
+module.exports = { startWhatsAppOtp, sendWhatsAppOtp, getWhatsAppStatus, toWhatsAppNumber };

@@ -105,12 +105,13 @@ export const OtpInput = ({ length = 6, onComplete, isError = false }) => {
           }}
           type="text"
           inputMode="numeric"
+          autoComplete={index === 0 ? "one-time-code" : "off"}
           maxLength={1}
           value={values[index]}
           onChange={(e) => handleChange(e, index)}
           onKeyDown={(e) => handleKeyDown(e, index)}
           aria-label={`Digit ${index + 1} of ${length}`}
-          className={`w-10 h-12 sm:w-10 sm:h-12 md:w-10 md:h-12 rounded-sm border-2 text-center text-xl font-bold transition-all duration-200 ${
+          className={`font-latin h-14 w-11 rounded-xl border-2 text-center text-2xl font-bold sm:h-16 sm:w-14 transition-all duration-200 ${
             isError
               ? 'border-error bg-error-light text-error'
               : values[index]

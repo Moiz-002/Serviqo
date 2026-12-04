@@ -5,6 +5,7 @@ const RecommendationFeedback = require('../models/RecommendationFeedback');
 const RecommendationInvite = require('../models/RecommendationInvite');
 const Bid = require('../models/Bid');
 const { notifySafely } = require('../services/realtime');
+const { aiServiceUrl, aiServiceHeaders } = require('../services/aiService');
 
 const MAX_CANDIDATES = 100;
 const RECOMMENDATION_LIMIT = 10;
@@ -111,29 +112,11 @@ function buildKeywordFallback(job, candidates, feedback) {
   };
 }
 
-function pythonServiceUrl() {
-  const baseUrl = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
-  let parsed;
-  try {
-    parsed = new URL(baseUrl);
-  } catch {
-    throw new Error('AI_SERVICE_URL must be a valid URL');
-  }
-  const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
-  if (!localHosts.has(parsed.hostname) && !process.env.AI_SERVICE_TOKEN) {
-    throw new Error('AI_SERVICE_TOKEN is required when the AI service is not local');
-  }
-  return `${baseUrl.replace(/\/+$/, '')}/v1/recommendations`;
-}
-
 async function requestRecommendations(job, candidates, feedback) {
-  const url = pythonServiceUrl();
+  const url = aiServiceUrl('/v1/recommendations');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), RECOMMENDATION_TIMEOUT_MS);
-  const headers = { 'Content-Type': 'application/json' };
-  if (process.env.AI_SERVICE_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.AI_SERVICE_TOKEN}`;
-  }
+  const headers = aiServiceHeaders();
 
   try {
     const response = await fetch(url, {
@@ -364,7 +347,7 @@ async function inviteRecommendedWorker(req, res) {
     type: 'job_invite',
     title: 'You are invited to bid',
     message: `${req.user.name} invited you to bid on "${job.title}".`,
-    href: `/worker/jobs/${job._id}`,
+    href: `/jobs/${job._id}`,
   });
   return res.status(201).json({ message: 'Invitation sent' });
 }

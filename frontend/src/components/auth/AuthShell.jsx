@@ -1,68 +1,63 @@
 'use client';
 
-import { Globe, HelpCircle, Mail } from 'lucide-react';
 import Link from 'next/link';
+import { HelpCircle } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import AutoText from '@/components/i18n/AutoText';
+import Logo from '@/components/brand/Logo';
+import LanguageToggle from '@/components/i18n/LanguageToggle';
 
+/** Frame for sign-in, sign-up and verification screens. */
 export const AuthShell = ({ children }) => {
+  const { t } = useLanguage();
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      {/* Navbar */}
-      <nav className="bg-surface border-b border-border shadow-sm">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-          {/* Logo */}
-        <Link href="/">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center">
-            <img src="/serviqo_favicon.png" alt="Serviqo Icon" className="w-8 h-8" />
-            
-          </div>
-          <span className="text-xl font-bold text-text-primary">Serviqo</span>
-        </div>
-        </Link>
-
-          {/* Right Links */}
-          <div className="flex items-center gap-6">
-            <a href="#" className="flex items-center gap-1.5 text-text-accent hover:text-primary transition-colors text-sm">
-              <Globe className="w-4 h-4" />
-              <span>English</span>
+    <div className="flex min-h-screen flex-col bg-green-50">
+      <header className="border-b border-neutral-200 bg-white">
+        <div className="container-rr flex h-[72px] items-center justify-between gap-3 lg:h-[88px]">
+          <Logo className="h-8 sm:h-10 lg:h-12" />
+          <div className="flex items-center gap-2 sm:gap-4">
+            <a href="mailto:help@serviqo.com" className="hidden min-h-11 items-center gap-1.5 px-2 font-bold hover:text-green-800 sm:inline-flex">
+              <HelpCircle className="h-5 w-5" aria-hidden="true" /> {t('auth.shellHelp')}
             </a>
-            <a href="mailto:help@serviqo.com" className="flex items-center gap-1.5 text-text-accent hover:text-primary transition-colors text-sm">
-              <HelpCircle className="w-4 h-4" />
-              <span>Help</span>
-            </a>
+            <LanguageToggle className="!h-11" />
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* Main Content */}
-      <main className="flex-1 flex items-center justify-center py-12 px-4">
+      <main id="main-content" className="flex flex-1 items-start justify-center px-4 py-8 sm:items-center sm:py-12">
         {children}
       </main>
 
-      {/* Footer */}
-      <footer className="bg-surface border-t border-border">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-text-secondary">
-          <span>© 2026 Serviqo. All rights reserved.</span>
-          <nav aria-label="Legal and support links" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-            <Link href="/privacy-policy" className="hover:text-text-primary transition-colors">
-              Privacy Policy
-            </Link>
-            <span className="text-border" aria-hidden="true">·</span>
-            <Link href="/terms-of-service" className="hover:text-text-primary transition-colors">
-              Terms of Service
-            </Link>
-            <span className="text-border" aria-hidden="true">·</span>
-            <Link href="/cookie-policy" className="hover:text-text-primary transition-colors">
-              Cookie Policy
-            </Link>
-            <span className="text-border" aria-hidden="true">·</span>
-            <a href="mailto:help@serviqo.com" className="inline-flex items-center gap-1 hover:text-text-primary transition-colors">
-              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-              Contact
-            </a>
+      <footer className="border-t border-neutral-200 bg-white">
+        <div className="container-rr t-body-sm flex flex-col items-center justify-between gap-3 py-5 text-neutral-600 sm:flex-row">
+          <span>{t('common.allRights', { year: new Date().getFullYear() })}</span>
+          <nav aria-label={t('a11y.legalNav')} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <Link href="/privacy-policy" className="hover:text-green-800">{t('common.privacy')}</Link>
+            <Link href="/terms-of-service" className="hover:text-green-800">{t('common.terms')}</Link>
+            <Link href="/cookie-policy" className="hover:text-green-800">{t('common.cookies')}</Link>
+            <a href="mailto:help@serviqo.com" className="hover:text-green-800">{t('common.contact')}</a>
           </nav>
         </div>
       </footer>
     </div>
   );
 };
+
+/** White card used inside AuthShell. */
+export function AuthCard({ children, className = '' }) {
+  return (
+    <div className={`animate-fade-up w-full rounded-3xl border border-neutral-200 bg-white p-6 sm:p-9 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Field error line, linked to its input with aria-describedby. */
+export function FieldError({ id, children }) {
+  if (!children) return null;
+  return (
+    <p id={id} className="mt-2 flex items-start gap-1.5 font-bold text-red-600">
+      <span aria-hidden="true">!</span> {typeof children === 'string' ? <AutoText text={children} /> : children}
+    </p>
+  );
+}

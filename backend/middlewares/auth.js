@@ -14,7 +14,7 @@ async function resolveSessionUser(tokenUser) {
   if (!tokenUser) throw new SessionUserError(401, 'Unauthorized');
   if (tokenUser.role === 'admin') return tokenUser;
 
-  const user = await User.findById(tokenUser._id).select('_id phone role isActive');
+  const user = await User.findById(tokenUser._id).select('_id name phone role isActive');
   if (!user) {
     throw new SessionUserError(401, 'Session expired. Please sign in again.');
   }

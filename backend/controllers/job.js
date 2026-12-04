@@ -1,31 +1,13 @@
 const mongoose = require('mongoose');
 const Job = require('../models/Job');
 const Review = require('../models/Review');
+const { validateJobInput, buildPricingEstimate } = require('../services/jobs');
 const { emitToUsers, notifySafely } = require('../services/realtime');
 
 const PUBLIC_JOB_FIELDS = 'title description category budgetRange urgency location status images totalBids createdAt';
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function validateJobInput({ title, description, category, budgetRange, urgency, city, area }) {
-  const required = { title, description, category, budgetRange, urgency, city, area };
-  const missing = Object.entries(required)
-    .filter(([, value]) => typeof value !== 'string' || !value.trim())
-    .map(([field]) => field);
-
-  if (missing.length) return `Missing required fields: ${missing.join(', ')}`;
-  if (title.trim().length < 5 || title.trim().length > 120) {
-    return 'Title must be between 5 and 120 characters';
-  }
-  if (description.trim().length < 20 || description.trim().length > 5000) {
-    return 'Description must be between 20 and 5,000 characters';
-  }
-  if (city.trim().length > 100 || area.trim().length > 150) {
-    return 'Location fields are too long';
-  }
-  return null;
 }
 
 function toPublicJob(job) {
@@ -119,6 +101,15 @@ async function createJob(req, res) {
   if (validationError) return res.status(400).json({ error: validationError });
 
   const images = req.files ? req.files.map(f => f.path) : [];
+  const pricingEstimate = await buildPricingEstimate({
+    title: title.trim(),
+    description: description.trim(),
+    category: category.trim(),
+    city: city.trim(),
+    area: area.trim(),
+    urgency: urgency.trim(),
+    quantity: req.body.quantity,
+  });
 
   const job = await Job.create({
     title: title.trim(),
@@ -129,6 +120,7 @@ async function createJob(req, res) {
     location: { city: city.trim(), area: area.trim() },
     customer: req.user._id,
     images,
+    pricingEstimate,
   });
 
   return res.status(201).json({ message: 'Job posted successfully', job });
@@ -152,6 +144,7 @@ async function getJobs(req, res) {
   if (q) filter.title = { $regex: q, $options: 'i' };
 
   const jobs = await Job.find(filter)
+    .select(req.user.role === 'worker' ? '-pricingEstimate' : '')
     .populate('customer', 'name profilePicture city')
     .populate('assignedWorker', 'name profilePicture rating')
     .skip((pageNumber - 1) * pageSize)
@@ -177,6 +170,7 @@ async function getJobById(req, res) {
   if (req.user.role !== 'admin' && !isOwner && !isAssignedWorker && !(req.user.role === 'worker' && job.status === 'open')) {
     return res.status(403).json({ error: 'Forbidden' });
   }
+  if (!isOwner && req.user.role !== 'admin') delete job.pricingEstimate;
   if (job.status === 'completed') {
     job.review = await Review.findOne({ job: job._id, customer: job.customer._id || job.customer })
       .populate('worker', 'name profilePicture')
@@ -219,6 +213,20 @@ async function updateJob(req, res) {
       city: city !== undefined ? city.trim() : job.location.city,
       area: area !== undefined ? area.trim() : job.location.area,
     };
+  }
+
+  const pricingFields = ['title', 'description', 'category', 'urgency', 'city', 'quantity'];
+  if (pricingFields.some((field) => req.body[field] !== undefined)) {
+    const estimate = await buildPricingEstimate({
+      title: updates.title ?? job.title,
+      description: updates.description ?? job.description,
+      category: updates.category ?? job.category,
+      city: updates.location?.city ?? job.location.city,
+      area: updates.location?.area ?? job.location.area,
+      urgency: updates.urgency ?? job.urgency,
+      quantity: req.body.quantity ?? job.pricingEstimate?.quantity,
+    });
+    if (estimate) updates.pricingEstimate = estimate;
   }
 
   const updatedJob = await Job.findByIdAndUpdate(req.params.jobId, updates, { new: true });
@@ -275,7 +283,7 @@ async function markJobComplete(req, res) {
     type: 'job_completed',
     title: 'Job completed',
     message: `The customer marked "${job.title}" as completed.`,
-    href: `/worker/job/${job._id}`,
+    href: `/jobs/${job._id}`,
   });
 
   return res.json({ message: 'Job marked as completed', job: completedJob });

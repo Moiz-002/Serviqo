@@ -5,6 +5,7 @@ import {
   Briefcase, 
   AlertTriangle, 
   BarChart3,
+  Wallet,
   Settings,
   LogOut
 } from 'lucide-react';
@@ -15,6 +16,7 @@ export const ADMIN_NAV_ITEMS = [
   { icon: ShieldCheck, label: 'Worker Verification', href: '/admin/verification' },
   { icon: Briefcase, label: 'Platform Activity', href: '/admin/jobs' },
   { icon: AlertTriangle, label: 'Disputes & Complaints', href: '/admin/disputes' },
+  { icon: Wallet, label: 'Payments', href: '/admin/payments' },
   { icon: BarChart3, label: 'Analytics', href: '/admin/analytics' },
 ];
 

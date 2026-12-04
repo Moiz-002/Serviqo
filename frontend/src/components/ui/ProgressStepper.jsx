@@ -7,13 +7,13 @@ const ProgressStepper = ({ steps, currentStep, completedSteps }) => {
     <div className="w-full">
       <div className="flex items-start justify-between relative">
         {/* Connecting lines background */}
-        <div className="absolute top-5 left-0 right-0 h-0.5 flex">
+        <div className="absolute top-5 start-0 end-0 h-0.5 flex">
           {steps.map((_, index) => {
             if (index === steps.length - 1) return null;
             
             const isCompleted = completedSteps.includes(index + 1);
             const lineClass = isCompleted 
-              ? 'bg-cyan-500' 
+              ? 'bg-green-500' 
               : 'bg-neutral-200';
               
             return (
@@ -44,9 +44,9 @@ const ProgressStepper = ({ steps, currentStep, completedSteps }) => {
                 className={`
                   flex items-center justify-center rounded-full transition-all duration-300
                   ${isCompleted 
-                    ? 'w-11 h-11 bg-cyan-500' 
+                    ? 'w-11 h-11 bg-green-500' 
                     : isActive 
-                    ? 'w-11 h-11 bg-navy-600 animate-pulse' 
+                    ? 'w-11 h-11 bg-green-800 animate-pulse' 
                     : 'w-11 h-11 bg-white border-2 border-neutral-200'
                   }
                 `}
@@ -66,9 +66,9 @@ const ProgressStepper = ({ steps, currentStep, completedSteps }) => {
                   className={`
                     text-xs font-medium uppercase tracking-wider transition-colors duration-300
                     ${isCompleted 
-                      ? 'text-cyan-600' 
+                      ? 'text-green-700' 
                       : isActive 
-                      ? 'text-navy-600 font-semibold' 
+                      ? 'text-neutral-600 font-semibold' 
                       : 'text-neutral-400'
                     }
                   `}

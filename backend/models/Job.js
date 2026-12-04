@@ -1,5 +1,33 @@
 const { Schema, model, Types } = require('mongoose');
 
+const pricingEstimateSchema = new Schema({
+  min: { type: Number, min: 0 },
+  max: { type: Number, min: 0 },
+  currency: { type: String, default: 'PKR' },
+  confidence: { type: String, enum: ['high', 'medium', 'low', 'fallback'] },
+  source: { type: String, enum: ['reference', 'historical', 'hybrid', 'fallback'] },
+  summary: { type: String },
+  analysisMode: { type: String, enum: ['gemini_hybrid', 'keyword'] },
+  aiSummary: { type: String },
+  complexity: { type: String, enum: ['simple', 'standard', 'complex'] },
+  missingDetails: [{ type: String }],
+  factors: [{ type: String }],
+  drivers: [{
+    _id: false,
+    key: { type: String },
+    label: { type: String },
+    detail: { type: String },
+    effect: { type: String, enum: ['increase', 'decrease', 'neutral'] },
+  }],
+  quantity: { type: Number, min: 1 },
+  referenceRateCount: { type: Number, min: 0 },
+  historicalJobCount: { type: Number, min: 0 },
+  calibrationFactor: { type: Number, min: 0 },
+  modelVersion: { type: String },
+  generatedAt: { type: Date },
+  disclaimer: { type: String },
+}, { _id: false });
+
 const jobSchema = new Schema({
   title: { type: String, required: true, trim: true },
   description: { type: String, required: true },
@@ -18,6 +46,9 @@ const jobSchema = new Schema({
   customer: { type: Types.ObjectId, ref: 'User', required: true },
   assignedWorker: { type: Types.ObjectId, ref: 'User' },
   acceptedBid: { type: Types.ObjectId, ref: 'Bid' },
+  // Simulated payment state (Module 6); set to 'paid' by the payments service.
+  paymentStatus: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
+  pricingEstimate: { type: pricingEstimateSchema },
   images: [{ type: String }],
   totalBids: { type: Number, default: 0 },
 }, { timestamps: true });

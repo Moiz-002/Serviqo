@@ -96,7 +96,7 @@ export default function WorkerVerificationPage() {
           <div className="bg-white rounded-[32px] border border-neutral-200 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
               <h2 className="text-xl font-bold text-neutral-900">Pending Requests</h2>
-              <span className="px-3 py-1 bg-primary-50 text-primary-600 text-xs font-bold rounded-full">
+              <span className="px-3 py-1 bg-green-50 text-green-800 text-xs font-bold rounded-full">
                 {verifications.length} PENDING
               </span>
             </div>
@@ -107,7 +107,7 @@ export default function WorkerVerificationPage() {
                 <div
                   key={verification._id}
                   className={`p-6 hover:bg-neutral-50 transition-all cursor-pointer group ${
-                    selectedVerification?._id === verification._id ? 'bg-primary-50/30' : ''
+                    selectedVerification?._id === verification._id ? 'bg-green-50/30' : ''
                   }`}
                   onClick={() => setSelectedVerification(verification)}
                 >
@@ -121,13 +121,13 @@ export default function WorkerVerificationPage() {
                         )}
                       </div>
                       <div>
-                        <h3 className="text-sm font-bold text-neutral-900 group-hover:text-primary-600 transition-colors">
+                        <h3 className="text-sm font-bold text-neutral-900 group-hover:text-green-800 transition-colors">
                           {verification.name}
                         </h3>
                         <p className="text-xs text-neutral-500">{verification.serviceCategory || verification.phone}</p>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-xs font-medium text-neutral-400">Submitted on</p>
                       <p className="text-xs font-bold text-neutral-900">
                         {verification.createdAt ? new Date(verification.createdAt).toLocaleDateString() : '—'}
@@ -149,7 +149,7 @@ export default function WorkerVerificationPage() {
                     {[verification.cnicFront, verification.cnicBack].filter(Boolean).length > 0 && (
                       <span className="text-xs text-neutral-400">{[verification.cnicFront, verification.cnicBack].filter(Boolean).length} Document(s)</span>
                     )}
-                    <button type="button" onClick={(event) => { event.stopPropagation(); setSelectedVerification(verification); }} aria-label={`Review documents for ${verification.name}`} className="ml-auto p-2 bg-white border border-neutral-200 rounded-xl text-neutral-400 group-hover:text-primary-600 group-hover:border-primary-200 transition-all">
+                    <button type="button" onClick={(event) => { event.stopPropagation(); setSelectedVerification(verification); }} aria-label={`Review documents for ${verification.name}`} className="ms-auto p-2 bg-white border border-neutral-200 rounded-xl text-neutral-400 group-hover:text-green-800 group-hover:border-green-200 transition-all">
                       <Eye className="w-4 h-4" />
                     </button>
                   </div>
@@ -236,7 +236,7 @@ export default function WorkerVerificationPage() {
                 <button
                   onClick={handleApprove}
                   disabled={actionLoading}
-                  className="w-full py-3.5 bg-accent text-navy-900 font-bold rounded-2xl hover:bg-accent-hover transition-colors shadow-lg shadow-accent/20 flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full py-3.5 bg-accent text-neutral-900 font-bold rounded-2xl hover:bg-accent-hover transition-colors shadow-lg shadow-accent/20 flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <CheckCircle2 className="w-5 h-5" />
                   {actionLoading ? 'Processing…' : 'Approve Worker'}

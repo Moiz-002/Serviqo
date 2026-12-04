@@ -69,7 +69,7 @@ export default function UserManagementPage() {
 
   const getStatusStyle = (status) => {
     switch (status) {
-      case 'active': return 'bg-cyan-50 text-cyan-700 border-cyan-100';
+      case 'active': return 'bg-green-50 text-green-700 border-green-200';
       case 'suspended': return 'bg-error-light text-error border-error-light';
       case 'pending': return 'bg-warning-light text-warning border-warning-light';
       default: return 'bg-neutral-50 text-neutral-600 border-neutral-100';
@@ -84,7 +84,7 @@ export default function UserManagementPage() {
           <h1 className="text-3xl font-bold text-neutral-900">User Management</h1>
           <p className="text-neutral-500 mt-2">Manage customer and worker accounts across the platform.</p>
         </div>
-        <button className="inline-flex items-center gap-2 px-6 py-3 bg-navy-600 text-white font-bold rounded-2xl hover:bg-navy-700 transition-colors shadow-sm">
+        <button className="inline-flex items-center gap-2 px-6 py-3 bg-green-800 text-white font-bold rounded-2xl hover:bg-green-900 transition-colors shadow-sm">
           <UserPlus className="w-5 h-5" />
           Add New User
         </button>
@@ -93,20 +93,20 @@ export default function UserManagementPage() {
       {/* Filters & Search */}
       <div className="bg-white p-6 rounded-[24px] border border-neutral-200 shadow-sm space-y-4 sm:space-y-0 sm:flex sm:items-center sm:gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
+          <Search className="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
           <input 
             type="text" 
             placeholder="Search by name or email..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 transition-all"
+            className="w-full ps-12 pe-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all"
           />
         </div>
         <div className="flex items-center gap-3">
           <BrandedSelect
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500/20 focus:border-navy-500 transition-all text-neutral-600 font-medium"
+            className="px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-700/20 focus:border-green-700 transition-all text-neutral-600 font-medium"
           >
             <option value="all">All Roles</option>
             <option value="customer">Customers</option>
@@ -131,12 +131,12 @@ export default function UserManagementPage() {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="bg-neutral-50/50 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider border-b border-neutral-200">
+              <tr className="bg-neutral-50/50 text-start text-xs font-bold text-neutral-500 uppercase tracking-wider border-b border-neutral-200">
                 <th className="px-6 py-5">User</th>
                 <th className="px-6 py-5">Role</th>
                 <th className="px-6 py-5">Status</th>
                 <th className="px-6 py-5">Joined Date</th>
-                <th className="px-6 py-5 text-right">Actions</th>
+                <th className="px-6 py-5 text-end">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
@@ -147,7 +147,7 @@ export default function UserManagementPage() {
                     <td className="px-6 py-5"><SkeletonBlock className="h-6 w-20" /></td>
                     <td className="px-6 py-5"><SkeletonBlock className="h-6 w-24" /></td>
                     <td className="px-6 py-5"><SkeletonBlock className="h-4 w-24" /></td>
-                    <td className="px-6 py-5"><SkeletonBlock className="ml-auto h-8 w-8" /></td>
+                    <td className="px-6 py-5"><SkeletonBlock className="ms-auto h-8 w-8" /></td>
                   </tr>
                 ))
               ) : filteredUsers.length === 0 ? (
@@ -167,7 +167,7 @@ export default function UserManagementPage() {
                   </td>
                   <td className="px-6 py-5 text-sm">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize ${
-                      user.role === 'worker' ? 'bg-cyan-50 text-cyan-700' : 'bg-navy-50 text-navy-700'
+                      user.role === 'worker' ? 'bg-green-50 text-green-700' : 'bg-neutral-50 text-neutral-700'
                     }`}>
                       {user.role}
                     </span>
@@ -175,7 +175,7 @@ export default function UserManagementPage() {
                   <td className="px-6 py-5">
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${getStatusStyle(getAccountStatus(user))}`}>
                       <div className={`w-1.5 h-1.5 rounded-full ${
-                        getAccountStatus(user) === 'rejected' || getAccountStatus(user) === 'suspended' ? 'bg-error' : getAccountStatus(user) === 'pending' ? 'bg-warning' : 'bg-cyan-600'
+                        getAccountStatus(user) === 'rejected' || getAccountStatus(user) === 'suspended' ? 'bg-error' : getAccountStatus(user) === 'pending' ? 'bg-warning' : 'bg-green-700'
                       }`}></div>
                       {getAccountStatus(user).toUpperCase()}
                     </span>
@@ -183,11 +183,11 @@ export default function UserManagementPage() {
                   <td className="px-6 py-5 text-sm text-neutral-500">
                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : user.joinedAt || '—'}
                   </td>
-                  <td className="px-6 py-5 text-right">
+                  <td className="px-6 py-5 text-end">
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={() => handleStatusToggle(user)}
-                        className="p-2 text-neutral-400 hover:text-navy-600 transition-colors"
+                        className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
                         title={user.isActive === false ? 'Activate User' : 'Suspend User'}
                         aria-label={user.isActive === false ? 'Activate User' : 'Suspend User'}
                       >

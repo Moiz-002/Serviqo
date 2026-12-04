@@ -1,15 +1,25 @@
 node_modules
 npm-debug.log
+*.log
 .env
+.env.*
+!.env.example
 .DS_Store
 .git
 .gitignore
 Dockerfile*
 docker-compose*.yml
-*.log
 public/uploads
 uploads
 dataset/
 frontend
 .vscode
 .idea
+# Credentials and sessions must be mounted at runtime, never baked into images.
+auth_info_baileys/
+firebase-service-account*.json
+*-firebase-adminsdk-*.json
+# The AI service is built separately.
+ai_service/
+test/
+e2e/

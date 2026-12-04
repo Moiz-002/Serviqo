@@ -43,8 +43,8 @@ jobs:
       - name: Health check
         run: |
           for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' https://api.15-252-199-200.sslip.io/api/jobs || true)
-            if [ "$code" = "401" ]; then echo "API is up"; exit 0; fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://api.15-252-199-200.sslip.io/api/health || true)
+            if [ "$code" = "200" ]; then echo "API and database are up"; exit 0; fi
             sleep 3
           done
           echo "API did not come back (last status: $code)"; exit 1

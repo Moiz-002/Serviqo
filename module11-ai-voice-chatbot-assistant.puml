@@ -1,5 +1,5 @@
 @startuml
-title Serviqo - Module 11: AI Voice/Chatbot Assistant (Proposed)
+title Serviqo - Module 11: AI Voice/Chatbot Assistant
 
 left to right direction
 skinparam packageStyle rectangle
@@ -9,12 +9,12 @@ skinparam actorStyle awesome
 actor Customer
 actor Worker
 actor "Serviqo Web or Mobile Client" as Client
-actor "Conversational AI Assistant" as Assistant
-actor "Speech Recognition Service" as SpeechRecognition
-actor "Text-to-Speech Service" as TextToSpeech
+actor "Conversational AI Assistant\n(Gemini)" as Assistant
+actor "Speech Recognition Service\n(Gemini audio)" as SpeechRecognition
+actor "Text-to-Speech Service\n(Gemini TTS)" as TextToSpeech
 actor "Serviqo Central Backend" as Backend
 
-rectangle "Serviqo AI Voice/Chatbot Assistant (Not Implemented)" {
+rectangle "Serviqo AI Voice/Chatbot Assistant" {
   usecase "Ask the assistant for help" as AskAssistant
   usecase "Exchange natural-language\ntext messages" as TextConversation
   usecase "Select English or Urdu" as SelectLanguage

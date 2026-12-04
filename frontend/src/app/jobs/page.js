@@ -3,25 +3,22 @@
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  BriefcaseBusiness,
-  CalendarDays,
-  MapPin,
-  Search,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, MapPin, Search, Users, X } from 'lucide-react';
 import * as api from '@/lib/api';
-import BrandedSelect from '@/components/ui/BrandedSelect';
-import { getJobCategoryIcon } from '@/config/job-category-icons';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import AutoText from '@/components/i18n/AutoText';
+import SiteHeader from '@/components/site/SiteHeader';
+import SiteFooter from '@/components/site/SiteFooter';
+import Button from '@/components/ui/Button';
+import Chip, { fieldClass } from '@/components/ui/Chip';
+import ListenButton from '@/components/a11y/ListenButton';
+import { CategoryIcon, getJobCategoryIcon } from '@/config/job-category-icons';
 import { CATEGORIES, CITIES } from '@/config/worker-constants';
-import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
+import { URGENCY_LEVELS } from '@/config/job-constants';
+import { InlineLoadError } from '@/components/ui/LoadingStates';
 
 const PAGE_SIZE = 12;
-const CUSTOMER_POST_JOB_URL = '/customer/post-job';
-const GUEST_POST_JOB_URL = '/login?role=customer&intendedUrl=%2Fcustomer%2Fpost-job';
-const NEW_CUSTOMER_POST_JOB_URL = '/signup?role=customer&intendedUrl=%2Fcustomer%2Fpost-job';
+const EMPTY = { q: '', city: '', category: '', urgency: '' };
 
 function buildParams(filters, page) {
   const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
@@ -31,40 +28,69 @@ function buildParams(filters, page) {
   return params;
 }
 
-function formatPostedDate(value) {
-  if (!value) return 'Recently posted';
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-    .format(new Date(value));
+function JobCard({ job }) {
+  const { t, tCategory, tCity, tBudget, tUrgency, formatDate } = useLanguage();
+  const urgency = URGENCY_LEVELS.find((u) => u.id === job.urgency);
+  const place = job.location?.area || job.location?.city
+    ? <>{job.location?.area && <><AutoText text={job.location.area} />{job.location?.city ? ' · ' : ''}</>}{tCity(job.location?.city)}</>
+    : null;
+
+  return (
+    <li className="flex flex-col rounded-3xl border border-neutral-200 bg-white p-5 transition-colors hover:border-green-500 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">
+          <CategoryIcon category={job.category} className="h-4 w-4" aria-hidden="true" /> {tCategory(job.category)}
+        </span>
+        {job.urgency && (
+          <span className={`rounded-full px-3 py-1 text-sm font-bold ${urgency?.color || 'bg-neutral-75 text-neutral-700'}`}>{tUrgency(job.urgency)}</span>
+        )}
+      </div>
+      <h3 className="t-heading-sm mt-4">
+        <Link href={`/jobs/${job._id}`} className="hover:text-green-800 hover:underline"><AutoText text={job.title} /></Link>
+      </h3>
+      <AutoText as="p" className="mt-2 line-clamp-2 flex-1 text-neutral-600" text={job.description} />
+      <dl className="mt-4 grid grid-cols-1 gap-x-5 gap-y-1.5 text-neutral-700 sm:grid-cols-2">
+        <div className="flex items-center gap-1.5">
+          <dt className="sr-only">{t('jobs.board.city')}</dt>
+          <MapPin className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
+          <dd>{place || t('jobs.board.noLocation')}</dd>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <dt className="sr-only">{t('jobs.detail.offers')}</dt>
+          <Users className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
+          <dd>{t('jobs.board.offers', { count: job.totalBids || 0 })}</dd>
+        </div>
+      </dl>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4">
+        <div>
+          <p className="text-lg font-bold">{tBudget(job.budgetRange)}</p>
+          <p className="t-body-sm text-neutral-600">
+            {job.createdAt ? t('jobs.board.posted', { date: formatDate(job.createdAt) }) : t('jobs.board.recently')}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <ListenButton text={[job.title, job.description].filter(Boolean).join('. ')} size="sm" />
+          <Button href={`/jobs/${job._id}`} size="md" variant="quiet">
+            {t('common.viewJob')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
 }
 
 export default function PublicJobsPage() {
+  const { t, tCategory, tCity, tUrgency } = useLanguage();
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const [filters, setFilters] = useState({ q: '', city: '', category: '', urgency: '' });
-  const [appliedFilters, setAppliedFilters] = useState({ q: '', city: '', category: '', urgency: '' });
+  const [filters, setFilters] = useState(EMPTY);
+  const [applied, setApplied] = useState(EMPTY);
   const [page, setPage] = useState(1);
   const [jobs, setJobs] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [authChecked, setAuthChecked] = useState(false);
-
-  useEffect(() => {
-    let isCurrent = true;
-    api.getMe()
-      .then((data) => {
-        if (isCurrent) setCurrentUser(data.user || data);
-      })
-      .catch(() => {
-        if (isCurrent) setCurrentUser(null);
-      })
-      .finally(() => {
-        if (isCurrent) setAuthChecked(true);
-      });
-    return () => { isCurrent = false; };
-  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -76,204 +102,170 @@ export default function PublicJobsPage() {
     };
     startTransition(() => {
       setFilters(initial);
-      setAppliedFilters(initial);
+      setApplied(initial);
     });
   }, []);
 
   useEffect(() => {
-    let isCurrent = true;
-    const fetchJobs = async () => {
-      try {
-        const result = await api.getPublicJobs(buildParams(appliedFilters, page).toString());
-        if (!isCurrent) return;
+    let current = true;
+    api.getPublicJobs(buildParams(applied, page).toString())
+      .then((result) => {
+        if (!current) return;
         setJobs(result.jobs || []);
         setPagination({ total: result.total || 0, totalPages: result.totalPages || 0 });
         setLoadError('');
-      } catch (error) {
-        if (isCurrent) setLoadError(error.message || 'Could not load public jobs.');
-      } finally {
-        if (isCurrent) setIsLoading(false);
-      }
-    };
-    fetchJobs();
-    return () => { isCurrent = false; };
-  }, [appliedFilters, page, reloadKey]);
+      })
+      .catch((error) => current && setLoadError(error.message || t('jobs.board.error')))
+      .finally(() => current && setIsLoading(false));
+    return () => { current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied, page, reloadKey]);
 
-  const applyFilters = (event) => {
-    event.preventDefault();
+  const apply = (next) => {
     setIsLoading(true);
     setPage(1);
-    setAppliedFilters(filters);
-    const params = buildParams(filters, 1);
+    setFilters(next);
+    setApplied(next);
+    const params = buildParams(next, 1);
     params.delete('page');
     params.delete('limit');
     const query = params.toString();
     router.replace(`/jobs${query ? `?${query}` : ''}`, { scroll: false });
   };
 
-  const clearFilters = () => {
-    const empty = { q: '', city: '', category: '', urgency: '' };
-    setIsLoading(true);
-    setFilters(empty);
-    setAppliedFilters(empty);
-    setPage(1);
-    router.replace('/jobs', { scroll: false });
+  const submit = (event) => {
+    event.preventDefault();
+    apply(filters);
   };
 
-  const changePage = (nextPage) => {
+  // Chips apply immediately: one tap, no extra "Search" step.
+  const toggle = (key, value) => apply({ ...filters, [key]: filters[key] === value ? '' : value });
+
+  const changePage = (next) => {
     setIsLoading(true);
-    setPage(nextPage);
+    setPage(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const retryLoadJobs = () => {
-    setIsLoading(true);
-    setReloadKey((current) => current + 1);
-  };
+  const hasFilters = Object.values(applied).some(Boolean);
 
   return (
-    <main className="min-h-screen bg-[#f5f8fc]">
-      <header className="border-b border-white/10 bg-white text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2 font-black tracking-tight">
-            <img src="/serviqo_favicon.png" alt="" className="h-9 w-9" />
-            <span className="text-xl">Serviqo</span>
-          </Link>
-          <nav className="flex items-center gap-3">
-            <Link href="/" className="hidden rounded-xl px-4 py-2 text-sm font-bold text-white/80 hover:bg-white/10 sm:inline-flex">Home</Link>
-            <Link href={
-              !authChecked || !currentUser
-                ? GUEST_POST_JOB_URL
-                : currentUser.role === 'customer'
-                  ? CUSTOMER_POST_JOB_URL
-                  : NEW_CUSTOMER_POST_JOB_URL
-            } className="rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-extrabold text-[#0b1735] transition hover:bg-cyan-300">
-              Post a job
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      <section className="relative bg-[#0b1735] pb-16 pt-10 text-white sm:pb-20 sm:pt-14">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -right-24 -top-44 h-[30rem] w-[30rem] rounded-full bg-cyan-400/15 blur-3xl" />
-        </div>
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-cyan-200">
-              <BriefcaseBusiness className="h-3.5 w-3.5" /> Customer job board
-            </span>
-            <h1 className="mt-5 text-4xl font-black !text-white tracking-tight sm:text-5xl lg:text-6xl">Find your next great job.</h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-blue-100/80 sm:text-lg">
-              Explore customer requests across Pakistan. Browse freely; sign in as a verified professional to send a proposal.
+    <>
+      <SiteHeader />
+      <main id="main-content" className="flex-1">
+        <section className="bg-green-50">
+          <div className="container-rr pb-10 pt-8 sm:pt-12 lg:pb-14">
+            <p className="inline-flex items-center gap-2 font-bold text-green-800">
+              <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" /> {t('jobs.board.eyebrow')}
             </p>
-          </div>
-          <form onSubmit={applyFilters} className="relative z-10 mt-9 grid gap-3 rounded-3xl border border-white/10 bg-white p-3 shadow-2xl shadow-black/20 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr_auto]">
-            <label className="search-field flex min-h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 transition-colors focus-within:border-cyan-600">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="sr-only">Search jobs</span>
-              <input value={filters.q} onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))} placeholder="Job title or keywords" className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400" />
-            </label>
-            <div className="search-field relative min-w-0 rounded-2xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-cyan-600">
-              <MapPin aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-4 my-auto h-4 w-4 text-slate-400" />
-              <BrandedSelect aria-label="Filter jobs by city" value={filters.city} onChange={(event) => setFilters((current) => ({ ...current, city: event.target.value }))} containerClassName="w-full" className="min-h-12 rounded-2xl bg-transparent py-2 pl-11 pr-4 text-sm font-semibold text-slate-700">
-                <option value="">All cities</option>
-                {CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
-              </BrandedSelect>
-            </div>
-            <div className="search-field relative min-w-0 rounded-2xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-cyan-600">
-              <SlidersHorizontal aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-4 my-auto h-4 w-4 text-slate-400" />
-              <BrandedSelect aria-label="Filter jobs by service category" value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))} getOptionIcon={getJobCategoryIcon} containerClassName="w-full" className="min-h-12 rounded-2xl bg-transparent py-2 pl-11 pr-4 text-sm font-semibold text-slate-700">
-                <option value="">All services</option>
-                {CATEGORIES.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
-              </BrandedSelect>
-            </div>
-            <div className="search-field relative min-w-0 rounded-2xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-cyan-600">
-              <CalendarDays aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-4 my-auto h-4 w-4 text-slate-400" />
-              <BrandedSelect aria-label="Filter jobs by urgency" value={filters.urgency} onChange={(event) => setFilters((current) => ({ ...current, urgency: event.target.value }))} containerClassName="w-full" className="min-h-12 rounded-2xl bg-transparent py-2 pl-11 pr-4 text-sm font-semibold text-slate-700">
-                <option value="">Any timeline</option>
-                <option value="emergency">Emergency</option>
-                <option value="today">Today</option>
-                <option value="scheduled">Scheduled</option>
-                <option value="flexible">Flexible</option>
-              </BrandedSelect>
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" className="min-h-12 flex-1 rounded-2xl bg-[#142b59] px-5 text-sm font-extrabold text-white transition hover:bg-[#1b3a74]">Search</button>
-              <button type="button" onClick={clearFilters} aria-label="Clear filters" className="inline-flex min-h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-slate-500 transition hover:bg-slate-50"><X className="h-4 w-4" /></button>
-            </div>
-          </form>
-        </div>
-      </section>
+            <h1 className="t-display mt-2 !text-[clamp(2.25rem,1.6rem+2.4vw,3.5rem)]">{t('jobs.board.title')}</h1>
+            <p className="t-body-lg mt-3 max-w-[720px] text-neutral-600">{t('jobs.board.body')}</p>
 
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.15em] text-cyan-700">The latest requests</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-900">Customer job posts <span className="text-base font-semibold text-slate-400">({pagination.total})</span></h2>
-          </div>
-          <p className="text-sm font-medium text-slate-500">Requests posted by customers</p>
-        </div>
-
-        {isLoading ? (
-          <PageDataSkeleton label="Loading public job listings" rows={4} />
-        ) : loadError ? (
-          <InlineLoadError message={loadError} onRetry={retryLoadJobs} />
-        ) : jobs.length ? (
-          <>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {jobs.map((job) => {
-                const CategoryIcon = getJobCategoryIcon(job.category);
-                return <article key={job._id} className="group rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1.5 text-xs font-extrabold text-cyan-800">
-                      <CategoryIcon aria-hidden="true" className="h-3.5 w-3.5" />
-                      {job.category}
-                    </span>
-                    <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold capitalize text-emerald-700">{job.urgency || 'Open'}</span>
+            <form onSubmit={submit} role="search" className="mt-8 rounded-3xl border border-neutral-200 bg-white p-4 sm:p-6">
+              <div className="grid gap-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-end">
+                <div>
+                  <label htmlFor="job-q" className="t-label block">{t('jobs.board.search')}</label>
+                  <div className="relative mt-2">
+                    <Search className="pointer-events-none absolute inset-y-0 start-4 my-auto h-5 w-5 text-neutral-500" aria-hidden="true" />
+                    <input
+                      id="job-q"
+                      type="search"
+                      value={filters.q}
+                      onChange={(e) => setFilters((c) => ({ ...c, q: e.target.value }))}
+                      placeholder={t('jobs.board.searchPlaceholder')}
+                      className={`${fieldClass} ps-12`}
+                    />
                   </div>
-                  <h3 className="mt-4 text-lg font-extrabold leading-snug text-slate-900">{job.title}</h3>
-                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{job.description}</p>
-                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-slate-500">
-                    <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{[job.location?.area, job.location?.city].filter(Boolean).join(', ') || 'Location not specified'}</span>
-                    <span>{job.budgetRange}</span>
-                    <span>{job.totalBids || 0} proposals</span>
-                    <span>Posted {formatPostedDate(job.createdAt)}</span>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                    <span className={`text-xs font-bold capitalize ${job.status === 'open' ? 'text-emerald-700' : 'text-slate-500'}`}>
-                      {job.status === 'open' ? 'Accepting proposals' : job.status === 'active' ? 'In progress' : job.status}
-                    </span>
-                    <Link href={`/jobs/${job._id}`} className="inline-flex items-center gap-2 text-sm font-extrabold text-[#18366e] transition group-hover:text-cyan-700">
-                      View job <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                    </Link>
-                  </div>
-                </article>;
-              })}
-            </div>
-            {pagination.totalPages > 1 && (
-              <div className="mt-8 flex items-center justify-center gap-4">
-                <button type="button" disabled={page <= 1 || isLoading} onClick={() => changePage(page - 1)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-40">Previous</button>
-                <span className="text-sm font-semibold text-slate-500">Page {page} of {pagination.totalPages}</span>
-                <button type="button" disabled={page >= pagination.totalPages || isLoading} onClick={() => changePage(page + 1)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-40">Next</button>
+                </div>
+                <div>
+                  <label htmlFor="job-city" className="t-label block">{t('jobs.board.city')}</label>
+                  <select
+                    id="job-city"
+                    value={filters.city}
+                    onChange={(e) => apply({ ...filters, city: e.target.value })}
+                    className={`${fieldClass} mt-2`}
+                  >
+                    <option value="">{t('landing.workers.anyCity')}</option>
+                    {CITIES.map((city) => <option key={city} value={city}>{tCity(city)}</option>)}
+                  </select>
+                </div>
+                <Button type="submit" icon={Search}>{t('jobs.board.submit')}</Button>
               </div>
-            )}
-          </>
-        ) : (
-          <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-            <BriefcaseBusiness className="mx-auto h-10 w-10 text-slate-300" />
-            <h3 className="mt-4 text-lg font-extrabold text-slate-900">No matching jobs</h3>
-            <p className="mt-2 text-sm text-slate-500">Try another keyword or clear the filters to see all customer posts.</p>
-            <button type="button" onClick={clearFilters} className="mt-5 rounded-xl bg-[#142b59] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1b3a74]">Clear filters</button>
+
+              <fieldset className="mt-5">
+                <legend className="t-label">{t('jobs.board.service')}</legend>
+                <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+                  {CATEGORIES.map((category) => (
+                    <Chip
+                      key={category.id}
+                      selected={filters.category === category.name}
+                      icon={getJobCategoryIcon(category.name)}
+                      onClick={() => toggle('category', category.name)}
+                    >
+                      {tCategory(category.name)}
+                    </Chip>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="mt-4">
+                <legend className="t-label">{t('jobs.board.when')}</legend>
+                <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+                  {URGENCY_LEVELS.map((level) => (
+                    <Chip key={level.id} selected={filters.urgency === level.id} onClick={() => toggle('urgency', level.id)}>
+                      {tUrgency(level.id)}
+                    </Chip>
+                  ))}
+                </div>
+              </fieldset>
+
+              {hasFilters && (
+                <button type="button" onClick={() => apply(EMPTY)} className="mt-4 inline-flex min-h-11 items-center gap-1.5 font-bold text-green-800 hover:underline">
+                  <X className="h-4 w-4" aria-hidden="true" /> {t('jobs.board.clear')}
+                </button>
+              )}
+            </form>
           </div>
-        )}
-      </section>
-      <footer className="border-t border-slate-200 bg-white py-6">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-slate-500 sm:px-6 lg:px-8">
-          <span>© {new Date().getFullYear()} Serviqo</span>
-          <Link href="/" className="font-bold text-[#18366e] hover:text-cyan-700">Back to home</Link>
-        </div>
-      </footer>
-    </main>
+        </section>
+
+        <section className="container-rr py-10 lg:py-14" aria-labelledby="results-h">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="results-h" className="t-heading-xl">{t('jobs.board.latest')}</h2>
+            <p aria-live="polite" className="font-bold text-neutral-600">{isLoading ? t('common.loading') : t('jobs.board.results', { count: pagination.total })}</p>
+          </div>
+
+          {isLoading ? (
+            <div className="grid gap-4 lg:grid-cols-2" aria-busy="true">
+              {[0, 1, 2, 3].map((i) => <div key={i} className="rr-skeleton h-72 rounded-3xl" />)}
+            </div>
+          ) : loadError ? (
+            <InlineLoadError message={loadError} onRetry={() => { setIsLoading(true); setReloadKey((k) => k + 1); }} />
+          ) : jobs.length ? (
+            <>
+              <ul className="grid gap-4 lg:grid-cols-2">
+                {jobs.map((job) => <JobCard key={job._id} job={job} />)}
+              </ul>
+              {pagination.totalPages > 1 && (
+                <nav aria-label={t('jobs.board.page', { page, total: pagination.totalPages })} className="mt-8 flex items-center justify-center gap-3">
+                  <Button variant="secondary" size="lg" disabled={page <= 1} onClick={() => changePage(page - 1)}>{t('jobs.board.previous')}</Button>
+                  <span className="font-bold text-neutral-600">{t('jobs.board.page', { page, total: pagination.totalPages })}</span>
+                  <Button variant="secondary" size="lg" disabled={page >= pagination.totalPages} onClick={() => changePage(page + 1)}>{t('jobs.board.next')}</Button>
+                </nav>
+              )}
+            </>
+          ) : (
+            <div className="rounded-3xl border border-neutral-200 bg-white px-6 py-14 text-center">
+              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-800">
+                <Search className="h-7 w-7" aria-hidden="true" />
+              </span>
+              <h3 className="t-heading-md mt-4">{t('jobs.board.empty')}</h3>
+              <p className="mt-2 text-neutral-600">{t('jobs.board.emptyBody')}</p>
+              {hasFilters && <Button className="mt-6" size="lg" onClick={() => apply(EMPTY)}>{t('jobs.board.clear')}</Button>}
+            </div>
+          )}
+        </section>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

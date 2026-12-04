@@ -14,9 +14,12 @@ import {
 import { AuthShell } from '@/components/auth/AuthShell';
 import { OtpInput } from '@/components/auth/OtpInput';
 import Button from '@/components/ui/Button';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 export default function LoginOtpPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [step, setStep] = useState(1);
   const [role, setRole] = useState('customer');
   const [phone, setPhone] = useState('');
@@ -24,14 +27,11 @@ export default function LoginOtpPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [timeLeft, setTimeLeft] = useState(59);
-  const [showResend, setShowResend] = useState(false);
+  const showResend = timeLeft <= 0;
 
   useEffect(() => {
     if (step === 2) {
-      if (timeLeft <= 0) {
-        setShowResend(true);
-        return;
-      }
+      if (timeLeft <= 0) return;
       const timer = setInterval(() => {
         setTimeLeft(prev => prev - 1);
       }, 1000);
@@ -42,7 +42,7 @@ export default function LoginOtpPage() {
   const handleRequestOtp = async (e) => {
     e.preventDefault();
     if (!/^\d{10}$/.test(phone.replace(/\D/g, ''))) {
-      setErrors({ phone: 'Please enter a valid 10-digit phone number' });
+      setErrors({ phone: t('resetFlow.phoneInvalid') });
       return;
     }
 
@@ -59,9 +59,8 @@ export default function LoginOtpPage() {
       }
       setStep(2);
       setTimeLeft(59);
-      setShowResend(false);
     } catch (err) {
-      setErrors({ phone: err.message || 'Phone number not registered' });
+      setErrors({ phone: err.message || t('otpLogin.notRegistered') });
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +83,7 @@ export default function LoginOtpPage() {
         router.push('/customer/dashboard');
       }
     } catch (err) {
-      setErrors({ otp: err.message || 'Invalid code.' });
+      setErrors({ otp: err.message || t('auth.signup.errors.code') });
       setIsLoading(false);
     }
   };
@@ -99,9 +98,8 @@ export default function LoginOtpPage() {
         localStorage.setItem('devOtp', data.otp);
       }
       setTimeLeft(59);
-      setShowResend(false);
-    } catch (err) {
-      setErrors({ otp: 'Failed to resend OTP' });
+    } catch {
+      setErrors({ otp: t('otpLogin.resendFailed') });
     } finally {
       setIsLoading(false);
     }
@@ -115,15 +113,16 @@ export default function LoginOtpPage() {
           <div className="flex items-center justify-between mb-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-primary-subtle border border-primary-light rounded-full">
               <span className="text-xs font-semibold text-text-brand uppercase tracking-wide">
-                {role === 'customer' ? 'CUSTOMER PORTAL' : 'WORKER PORTAL'}
+                {role === 'customer' ? t('otpLogin.customerPortal') : t('otpLogin.workerPortal')}
               </span>
             </div>
             {step === 1 && (
               <button
+                type="button"
                 onClick={() => setRole(role === 'customer' ? 'worker' : 'customer')}
                 className="text-sm text-text-secondary border-2 border-text-accent px-2 py-1 cursor-pointer hover:text-text-accent font-medium transition-colors"
               >
-                Switch to {role === 'customer' ? 'Worker' : 'Customer'}
+                {role === 'customer' ? t('otpLogin.switchToWorker') : t('otpLogin.switchToCustomer')}
               </button>
             )}
           </div>
@@ -131,31 +130,33 @@ export default function LoginOtpPage() {
           {step === 1 ? (
             <>
               <div>
-                <h2 className="text-2xl font-bold text-text-primary">Login with OTP</h2>
-                <p className="text-sm text-text-secondary mt-1">Enter your phone number to receive a secure code</p>
+                <h2 className="text-2xl font-bold text-text-primary">{t('otpLogin.title')}</h2>
+                <p className="text-sm text-text-secondary mt-1">{t('otpLogin.body')}</p>
               </div>
 
               <form onSubmit={handleRequestOtp} className="space-y-4">
                 <div>
                   <label htmlFor="phone" className="block text-sm font-medium text-text-primary mb-2">
-                    Phone Number
+                    {t('auth.signup.phone')}
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2" dir="ltr">
                     <div className="px-3 py-2.5 border border-border rounded-lg bg-neutral-50 text-text-secondary font-medium flex items-center">
                       +92
                     </div>
                     <div className="relative flex-1">
-                      <Phone className="absolute left-3 top-3 w-5 h-5 text-text-tertiary" />
+                      <Phone className="absolute start-3 top-3 w-5 h-5 text-text-tertiary" />
                       <input
                         id="phone"
-                        type="text"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
                         placeholder="300 1234567"
                         value={phone}
                         onChange={(e) => {
                           setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                           setErrors({});
                         }}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-lg border transition-all ${
+                        className={`w-full ps-10 pe-4 py-2.5 rounded-lg border transition-all ${
                           errors.phone
                             ? 'border-error bg-error-light text-error'
                             : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
@@ -166,7 +167,7 @@ export default function LoginOtpPage() {
                   {errors.phone && (
                     <p className="text-sm text-error mt-1 flex items-center gap-1">
                       <AlertCircle className="w-4 h-4" />
-                      {errors.phone}
+                      <AutoText text={errors.phone} />
                     </p>
                   )}
                 </div>
@@ -178,8 +179,8 @@ export default function LoginOtpPage() {
                   isLoading={isLoading}
                   disabled={isLoading || !phone}
                 >
-                  Send OTP
-                  <ArrowRight className="ml-2 w-4 h-4" />
+                  {t('otpLogin.send')}
+                  <ArrowRight className="ms-2 w-4 h-4 rtl:rotate-180" />
                 </Button>
               </form>
             </>
@@ -192,14 +193,16 @@ export default function LoginOtpPage() {
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-2xl font-bold text-text-primary">Verify Login</h2>
-                <p className="text-sm text-text-secondary">Code sent to +92 {phone.slice(0, 3)} ****{phone.slice(-3)}</p>
+                <h2 className="text-2xl font-bold text-text-primary">{t('auth.signup.verifyTitle')}</h2>
+                <p className="text-sm text-text-secondary">
+                  {t('otpLogin.sentTo')} <span dir="ltr" className="font-latin">+92 {phone.slice(0, 3)} ****{phone.slice(-3)}</span>
+                </p>
               </div>
 
               {errors.otp && (
-                <div className="p-4 bg-error-light border border-error rounded-lg flex items-center gap-3 text-left">
+                <div className="p-4 bg-error-light border border-error rounded-lg flex items-center gap-3 text-start">
                   <AlertCircle className="w-5 h-5 text-error flex-shrink-0" />
-                  <p className="text-sm text-error">{errors.otp}</p>
+                  <AutoText as="p" className="text-sm text-error" text={errors.otp} />
                 </div>
               )}
 
@@ -209,25 +212,27 @@ export default function LoginOtpPage() {
                 {!showResend ? (
                   <p className="text-sm text-text-secondary flex items-center justify-center gap-1">
                     <RotateCcw className="w-4 h-4" />
-                    Resend code in {String(timeLeft).padStart(2, '0')}s
+                    {t('auth.signup.resendIn', { seconds: String(timeLeft).padStart(2, '0') })}
                   </p>
                 ) : (
                   <button
+                    type="button"
                     onClick={handleResendOtp}
-                    className="flex items-center justify-center gap-1.5 text-text-accent hover:text-accent font-semibold transition-colors w-full"
+                    className="flex items-center justify-center gap-1.5 text-text-accent hover:text-green-700 font-semibold transition-colors w-full"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    Resend Verification Code
+                    {t('auth.signup.resend')}
                   </button>
                 )}
               </div>
 
               <button
+                type="button"
                 onClick={() => setStep(1)}
                 className="flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
               >
-                <ArrowLeft className="w-4 h-4" />
-                Change Phone Number
+                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                {t('otpLogin.changePhone')}
               </button>
             </div>
           )}
@@ -235,10 +240,11 @@ export default function LoginOtpPage() {
           {/* Back to Password Login */}
           <div className="border-t border-border pt-4 text-center">
             <button
+              type="button"
               onClick={() => router.push('/login')}
               className="text-sm font-semibold text-text-brand hover:underline"
             >
-              Login with Password
+              {t('otpLogin.withPassword')}
             </button>
           </div>
         </div>

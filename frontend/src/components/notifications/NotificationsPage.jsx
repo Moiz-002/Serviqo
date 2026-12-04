@@ -7,6 +7,8 @@ import { Bell, Briefcase, CheckCheck, MessageSquare, ShieldCheck } from 'lucide-
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
 import { getRealtimeSocket } from '@/lib/realtime';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 const FILTERS = ['all', 'unread', 'read'];
 
@@ -17,11 +19,11 @@ function getNotificationIcon(type) {
   return Bell;
 }
 
-function formatDate(value) {
+function formatDate(value, locale) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-PK', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
@@ -29,6 +31,7 @@ function formatDate(value) {
 
 export default function NotificationsPage({ role }) {
   const router = useRouter();
+  const { t, locale } = useLanguage();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [filter, setFilter] = useState('all');
@@ -44,11 +47,11 @@ export default function NotificationsPage({ role }) {
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount ?? (data.notifications || []).filter((item) => !item.read).length);
     } catch (error) {
-      setLoadError(error.message || 'Unable to load notifications.');
+      setLoadError(error.message || t('notifications.loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +63,7 @@ export default function NotificationsPage({ role }) {
         setUnreadCount(data.unreadCount ?? items.filter((item) => !item.read).length);
       })
       .catch((error) => {
-        if (!cancelled) setLoadError(error.message || 'Unable to load notifications.');
+        if (!cancelled) setLoadError(error.message || t('notifications.loadFailed'));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -81,6 +84,8 @@ export default function NotificationsPage({ role }) {
       socket.off('notification:created', onNotification);
       window.removeEventListener('serviqo:notifications-updated', onNotificationsUpdated);
     };
+    // refreshNotifications changes with the language; the effect only needs to subscribe once per language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshNotifications]);
 
   const visibleNotifications = useMemo(() => notifications.filter((notification) => (
@@ -103,7 +108,7 @@ export default function NotificationsPage({ role }) {
       window.dispatchEvent(new Event('serviqo:notifications-updated'));
       router.push(notification.href || `/${role}/dashboard`);
     } catch (error) {
-      setLoadError(error.message || 'Unable to update this notification.');
+      setLoadError(error.message || t('notifications.updateFailed'));
     } finally {
       setLoadingNotificationId('');
     }
@@ -119,13 +124,13 @@ export default function NotificationsPage({ role }) {
       setUnreadCount(0);
       window.dispatchEvent(new Event('serviqo:notifications-updated'));
     } catch (error) {
-      setLoadError(error.message || 'Unable to clear unread notifications.');
+      setLoadError(error.message || t('notifications.clearFailed'));
     } finally {
       setIsClearing(false);
     }
   };
 
-  if (isLoading) return <PageDataSkeleton label="Loading notifications" rows={5} />;
+  if (isLoading) return <PageDataSkeleton label={t('common.loading')} rows={5} />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-10">
@@ -139,11 +144,11 @@ export default function NotificationsPage({ role }) {
             <Bell className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-black text-neutral-900 sm:text-3xl">Notifications</h1>
+            <h1 className="text-2xl font-black text-neutral-900 sm:text-3xl">{t('notifications.title')}</h1>
             <p className="mt-1 text-sm text-neutral-500">
               {unreadCount > 0
-                ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
-                : 'You are up to date.'}
+                ? t(unreadCount === 1 ? 'notifications.unreadOne' : 'notifications.unreadMany', { count: unreadCount })
+                : t('notifications.upToDate')}
             </p>
           </div>
         </div>
@@ -154,7 +159,7 @@ export default function NotificationsPage({ role }) {
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-2 text-sm font-bold text-neutral-700 transition-colors hover:border-primary/30 hover:bg-primary-subtle hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           <CheckCheck className="h-4 w-4" aria-hidden="true" />
-          {isClearing ? 'Clearing…' : 'Clear All'}
+          {isClearing ? t('notifications.clearing') : t('notifications.clearAll')}
         </button>
       </header>
 
@@ -172,7 +177,7 @@ export default function NotificationsPage({ role }) {
                   : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800'
               }`}
             >
-              {item}
+              {t(`notifications.filter_${item}`)}
               {item === 'unread' && unreadCount > 0 ? ` (${unreadCount})` : ''}
             </button>
           ))}
@@ -184,10 +189,10 @@ export default function NotificationsPage({ role }) {
               <Bell className="h-7 w-7" aria-hidden="true" />
             </div>
             <h2 className="mt-4 font-bold text-neutral-800">
-              {filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
+              {filter === 'unread' ? t('notifications.noUnread') : t('notifications.none')}
             </h2>
             <p className="mt-1 text-sm text-neutral-500">
-              Updates about messages, bids, and your account will appear here.
+              {t('notifications.emptyHint')}
             </p>
           </div>
         ) : (
@@ -219,17 +224,19 @@ export default function NotificationsPage({ role }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className={`text-sm ${notification.read ? 'font-semibold text-neutral-700' : 'font-black text-neutral-900'}`}>
-                          {notification.title}
-                        </span>
+                        <AutoText
+                          as="span"
+                          className={`text-sm ${notification.read ? 'font-semibold text-neutral-700' : 'font-black text-neutral-900'}`}
+                          text={notification.title}
+                        />
                         {!notification.read && (
                           <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
-                            Unread
+                            {t('notifications.unreadBadge')}
                           </span>
                         )}
                       </span>
-                      <span className="mt-1 block text-sm leading-6 text-neutral-600">{notification.message}</span>
-                      <span className="mt-2 block text-xs font-medium text-neutral-400">{formatDate(notification.createdAt)}</span>
+                      <AutoText as="span" className="mt-1 block text-sm leading-6 text-neutral-600" text={notification.message} />
+                      <span className="mt-2 block text-xs font-medium text-neutral-400">{formatDate(notification.createdAt, locale)}</span>
                     </span>
                     {isBusy && <span className="mt-3 h-4 w-4 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />}
                   </Link>
@@ -240,7 +247,7 @@ export default function NotificationsPage({ role }) {
         )}
         {notifications.length >= 30 && (
           <p className="border-t border-neutral-100 px-5 py-3 text-center text-xs text-neutral-400">
-            Showing your 30 most recent notifications.
+            {t('notifications.recent30')}
           </p>
         )}
       </section>

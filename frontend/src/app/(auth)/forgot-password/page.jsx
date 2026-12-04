@@ -6,9 +6,12 @@ import { ArrowRight, AlertCircle, ArrowLeft } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import Link from 'next/link';
 import * as api from '@/lib/api';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -18,7 +21,7 @@ export default function ForgotPasswordPage() {
     setError('');
 
     if (!/^\d{10}$/.test(phone)) {
-      setError('Enter a valid 10-digit phone number');
+      setError(t('resetFlow.phoneInvalid'));
       return;
     }
 
@@ -30,7 +33,7 @@ export default function ForgotPasswordPage() {
       if (data.otp) localStorage.setItem('devResetOtp', data.otp);
       router.push('/reset-password');
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      setError(err.message || t('resetFlow.genericError'));
     } finally {
       setIsLoading(false);
     }
@@ -44,23 +47,21 @@ export default function ForgotPasswordPage() {
             href="/login"
             className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-text-accent transition-colors font-medium mb-2"
           >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Login
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            {t('resetFlow.backToLogin')}
           </Link>
 
           <div>
-            <h2 className="text-2xl font-bold text-text-primary">Reset Password</h2>
-            <p className="text-sm text-text-secondary mt-1">
-              Enter the phone number linked to your account. We&apos;ll send a verification code through WhatsApp.
-            </p>
+            <h2 className="text-2xl font-bold text-text-primary">{t('resetFlow.forgotTitle')}</h2>
+            <p className="text-sm text-text-secondary mt-1">{t('resetFlow.forgotBody')}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="phone" className="block text-sm font-medium text-text-primary mb-2">
-                Registered Phone Number
+                {t('resetFlow.phone')}
               </label>
-              <div className="flex gap-2">
+              <div className="flex gap-2" dir="ltr">
                 <span className="flex items-center rounded-lg border border-border bg-neutral-50 px-3 text-sm font-medium text-text-secondary">+92</span>
                 <input
                   id="phone"
@@ -84,7 +85,7 @@ export default function ForgotPasswordPage() {
               {error && (
                 <p className="text-sm text-error mt-1 flex items-center gap-1">
                   <AlertCircle className="w-4 h-4" />
-                  {error}
+                  <AutoText text={error} />
                 </p>
               )}
             </div>
@@ -97,12 +98,12 @@ export default function ForgotPasswordPage() {
               {isLoading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Sending code...
+                  {t('resetFlow.sending')}
                 </>
               ) : (
                 <>
-                  Send WhatsApp Code
-                  <ArrowRight className="w-4 h-4" />
+                  {t('resetFlow.sendCode')}
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                 </>
               )}
             </button>

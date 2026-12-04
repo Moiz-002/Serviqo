@@ -90,7 +90,7 @@ export default function AdminDashboardLayout({ children }) {
       <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-6 text-center">
         {authStatus === 'checking' ? (
           <div role="status" aria-label="Verifying admin session">
-            <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-navy-600/20 border-t-navy-600" />
+            <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-green-800/20 border-t-green-800" />
             <p className="mt-4 text-sm font-medium text-neutral-600">Verifying admin access…</p>
           </div>
         ) : (
@@ -125,13 +125,13 @@ export default function AdminDashboardLayout({ children }) {
               href={item.href}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
                 isActive 
-                  ? 'bg-navy-50 text-navy-600' 
-                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-navy-900'
+                  ? 'bg-neutral-50 text-neutral-600' 
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
               }`}
             >
-              <Icon className={`w-5 h-5 ${isActive ? 'text-navy-600' : 'text-neutral-400 group-hover:text-neutral-600'}`} />
+              <Icon className={`w-5 h-5 ${isActive ? 'text-neutral-600' : 'text-neutral-400 group-hover:text-neutral-600'}`} />
               <span className="font-medium">{item.label}</span>
-              {isActive && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-navy-600"></div>}
+              {isActive && <div className="ms-auto w-1.5 h-1.5 rounded-full bg-green-800"></div>}
             </Link>
           );
         })}
@@ -140,7 +140,7 @@ export default function AdminDashboardLayout({ children }) {
       <div className="mt-auto p-4 border-t border-neutral-200">
         <button
           onClick={handleLogout}
-          className="flex items-center gap-3 px-4 py-3 w-full text-left text-neutral-600 hover:bg-error-light hover:text-error rounded-xl transition-all duration-200 group"
+          className="flex items-center gap-3 px-4 py-3 w-full text-start text-neutral-600 hover:bg-error-light hover:text-error rounded-xl transition-all duration-200 group"
         >
           <LogOut className="w-5 h-5 text-neutral-400 group-hover:text-error" />
           <span className="font-medium">Logout</span>
@@ -167,7 +167,7 @@ export default function AdminDashboardLayout({ children }) {
             {/* Logo */}
             <Link href="/">
               <div className="flex items-center gap-2">
-                <img src="/serviqo_favicon.png" alt="Serviqo Icon" className="w-8 h-8" />
+                <img src="/brand/logo-mark.png" alt="" className="w-8 h-8 object-contain" />
                 <span className="text-xl font-bold text-neutral-900 hidden xs:block">Serviqo Admin</span>
               </div>
             </Link>
@@ -175,22 +175,22 @@ export default function AdminDashboardLayout({ children }) {
 
           {/* Right Links */}
           <div className="flex items-center gap-2 sm:gap-6">
-            <button className="p-2 text-neutral-500 hover:text-navy-600 transition-colors relative">
+            <button className="p-2 text-neutral-500 hover:text-neutral-600 transition-colors relative">
               <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full"></span>
+              <span className="absolute top-1.5 end-1.5 w-2 h-2 bg-error rounded-full"></span>
             </button>
             
             <div className="h-8 w-px bg-neutral-200 hidden xs:block"></div>
 
-            <div className="flex items-center gap-3 pl-2 group cursor-pointer" onClick={() => router.push('/admin/dashboard')}>
-              <div className="w-8 h-8 rounded-full bg-navy-600 flex items-center justify-center text-white font-semibold shrink-0 shadow-sm group-hover:bg-navy-700 transition-colors">
+            <div className="flex items-center gap-3 ps-2 group cursor-pointer" onClick={() => router.push('/admin/dashboard')}>
+              <div className="w-8 h-8 rounded-full bg-green-800 flex items-center justify-center text-white font-semibold shrink-0 shadow-sm group-hover:bg-green-900 transition-colors">
                 {adminUser?.name?.charAt(0).toUpperCase() || 'A'}
               </div>
-              <div className="hidden sm:block text-left">
+              <div className="hidden sm:block text-start">
                 <p className="text-sm font-bold text-neutral-900 leading-none">
                   {adminUser?.name || 'System Admin'}
                 </p>
-                <p className="text-[10px] font-black text-cyan-600 uppercase tracking-widest mt-1">
+                <p className="text-[10px] font-black text-green-700 uppercase tracking-widest mt-1">
                   {adminUser?.role === 'admin' ? 'Super Admin' : 'Admin'}
                 </p>
               </div>
@@ -204,19 +204,19 @@ export default function AdminDashboardLayout({ children }) {
         {/* Mobile Sidebar Overlay */}
         {isSidebarOpen && (
           <div 
-            className="fixed inset-0 bg-navy-950/20 backdrop-blur-sm z-40 lg:hidden animate-fade-in"
+            className="fixed inset-0 bg-green-900/20 backdrop-blur-sm z-40 lg:hidden animate-fade-in"
             onClick={() => setIsSidebarOpen(false)}
           ></div>
         )}
 
         {/* Mobile Sidebar Drawer */}
         <aside className={`
-          fixed inset-y-0 left-0 z-40 w-72 bg-white border-r border-neutral-200 transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col
+          fixed inset-y-0 start-0 z-40 w-72 bg-white border-e border-neutral-200 transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
         `}>
           <div className="flex items-center justify-between p-4 border-b border-neutral-200">
             <div className="flex items-center gap-2">
-              <img src="/serviqo_favicon.png" alt="Serviqo Icon" className="w-6 h-6" />
+              <img src="/brand/logo-mark-reversed.png" alt="" className="w-6 h-6 object-contain" />
               <span className="font-bold text-neutral-900">Admin Panel</span>
             </div>
             <button onClick={() => setIsSidebarOpen(false)} className="p-2 text-neutral-400">
@@ -227,7 +227,7 @@ export default function AdminDashboardLayout({ children }) {
         </aside>
 
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex w-64 flex-col bg-white border-r border-neutral-200 overflow-y-auto shrink-0">
+        <aside className="hidden lg:flex w-64 flex-col bg-white border-e border-neutral-200 overflow-y-auto shrink-0">
           {NavContent()}
         </aside>
 
@@ -241,11 +241,11 @@ export default function AdminDashboardLayout({ children }) {
           <footer className="mt-12 py-6 border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-neutral-500">
             <span>© 2026 Serviqo Admin. All rights reserved.</span>
             <div className="flex items-center gap-4">
-              <a href="#" className="hover:text-navy-900 transition-colors">Privacy</a>
+              <a href="#" className="hover:text-neutral-900 transition-colors">Privacy</a>
               <span className="text-neutral-300">·</span>
-              <a href="#" className="hover:text-navy-900 transition-colors">Terms</a>
+              <a href="#" className="hover:text-neutral-900 transition-colors">Terms</a>
               <span className="text-neutral-300">·</span>
-              <a href="#" className="hover:text-navy-900 transition-colors">Support</a>
+              <a href="#" className="hover:text-neutral-900 transition-colors">Support</a>
             </div>
           </footer>
         </main>

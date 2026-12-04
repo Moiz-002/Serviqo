@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Job = require('../models/Job');
 const Dispute = require('../models/Dispute');
@@ -196,19 +197,30 @@ async function getAllJobs(req, res) {
   const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 10));
   const filter = {};
-  if (status) filter.status = status;
-  if (category) filter.category = category;
+  if (['open', 'active', 'completed', 'cancelled'].includes(status)) filter.status = status;
+  if (typeof category === 'string' && category.trim()) filter.category = category.trim();
+  if (typeof req.query.city === 'string' && req.query.city.trim()) filter['location.city'] = req.query.city.trim();
+  if (['paid', 'unpaid'].includes(req.query.paymentStatus)) filter.paymentStatus = req.query.paymentStatus;
+  if (typeof req.query.q === 'string' && req.query.q.trim()) {
+    const term = req.query.q.trim().slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.$or = [{ title: new RegExp(term, 'i') }, { description: new RegExp(term, 'i') }];
+  }
 
-  const jobs = await Job.find(filter)
-    .populate('customer', 'name phone')
-    .populate('assignedWorker', 'name phone')
-    .skip((currentPage - 1) * pageSize)
-    .limit(pageSize)
-    .sort({ createdAt: -1 });
+  const [jobs, total, statusRows] = await Promise.all([
+    Job.find(filter)
+      .populate('customer', 'name phone')
+      .populate('assignedWorker', 'name phone')
+      .sort({ createdAt: -1 })
+      .skip((currentPage - 1) * pageSize)
+      .limit(pageSize),
+    Job.countDocuments(filter),
+    // Platform-wide counts, independent of the current filter, for the summary cards.
+    Job.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+  ]);
+  const statusCounts = { open: 0, active: 0, completed: 0, cancelled: 0 };
+  statusRows.forEach((row) => { if (row._id in statusCounts) statusCounts[row._id] = row.count; });
 
-  const total = await Job.countDocuments(filter);
-
-  return res.json({ jobs, total, page: currentPage, totalPages: Math.ceil(total / pageSize) });
+  return res.json({ jobs, total, page: currentPage, totalPages: Math.ceil(total / pageSize), statusCounts });
 }
 
 async function getPendingVerifications(req, res) {
@@ -264,49 +276,109 @@ async function rejectVerification(req, res) {
 }
 
 async function getDisputes(req, res) {
-  const { status, page = 1, limit = 10 } = req.query;
+  const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 200);
   const filter = {};
-  if (status) filter.status = status;
+  if (['open', 'under-review', 'resolved', 'dismissed'].includes(req.query.status)) filter.status = req.query.status;
 
   const disputes = await Dispute.find(filter)
     .populate('job', 'title status')
     .populate('raisedBy', 'name role')
     .populate('against', 'name role')
     .populate('resolvedBy', 'name')
+    .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
-    .limit(Number(limit))
-    .sort({ createdAt: -1 });
+    .limit(limit);
 
   const total = await Dispute.countDocuments(filter);
 
-  return res.json({ disputes, total, page: Number(page), totalPages: Math.ceil(total / limit) });
+  return res.json({ disputes, total, page, totalPages: Math.ceil(total / limit) });
 }
 
+const DISPUTE_DECISIONS = ['under-review', 'resolved', 'dismissed'];
+
 async function resolveDispute(req, res) {
-  const { resolution, status } = req.body;
-  const dispute = await Dispute.findByIdAndUpdate(
-    req.params.disputeId,
-    { status: status || 'resolved', resolution, resolvedBy: req.user._id },
-    { new: true }
-  ).populate('job', 'title').populate('raisedBy', 'name').populate('against', 'name');
+  if (!mongoose.Types.ObjectId.isValid(req.params.disputeId)) {
+    return res.status(400).json({ error: 'Invalid dispute ID' });
+  }
+  const { resolution, status = 'resolved' } = req.body || {};
+  if (!DISPUTE_DECISIONS.includes(status)) {
+    return res.status(400).json({ error: 'Status must be under-review, resolved or dismissed' });
+  }
+  const cleanResolution = typeof resolution === 'string' ? resolution.trim() : '';
+  if (status !== 'under-review' && cleanResolution.length < 3) {
+    return res.status(400).json({ error: 'Write a resolution note for both parties' });
+  }
+  if (cleanResolution.length > 2000) {
+    return res.status(400).json({ error: 'Resolution must be 2,000 characters or fewer' });
+  }
+
+  const updates = { status, resolvedBy: req.user._id };
+  if (cleanResolution) updates.resolution = cleanResolution;
+  const dispute = await Dispute.findByIdAndUpdate(req.params.disputeId, updates, { new: true, runValidators: true })
+    .populate('job', 'title').populate('raisedBy', 'name role').populate('against', 'name role');
 
   if (!dispute) return res.status(404).json({ error: 'Dispute not found' });
-  return res.json({ message: 'Dispute resolved', dispute });
+
+  const label = { 'under-review': 'is under review', resolved: 'was resolved', dismissed: 'was dismissed' }[status];
+  await Promise.all([dispute.raisedBy, dispute.against].filter(Boolean).map((party) => createNotification(party._id, {
+    type: 'dispute_update',
+    title: 'Dispute update',
+    message: `The dispute on "${dispute.job?.title || 'your job'}" ${label}.${cleanResolution ? ` Note: ${cleanResolution.slice(0, 160)}` : ''}`,
+    href: party.role === 'worker' ? '/worker/dashboard' : `/customer/job/${dispute.job?._id}`,
+  }).catch(() => null)));
+
+  return res.json({ message: 'Dispute updated', dispute });
 }
 
 async function createDispute(req, res) {
-  const { jobId, againstUserId, reason, description } = req.body;
+  const { jobId, reason, description } = req.body || {};
+  if (!mongoose.Types.ObjectId.isValid(jobId)) return res.status(400).json({ error: 'Invalid job ID' });
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  const cleanDescription = typeof description === 'string' ? description.trim() : '';
+  if (cleanReason.length < 3 || cleanReason.length > 200) {
+    return res.status(400).json({ error: 'A reason between 3 and 200 characters is required' });
+  }
+  if (cleanDescription.length > 2000) {
+    return res.status(400).json({ error: 'Description must be 2,000 characters or fewer' });
+  }
 
-  const job = await Job.findById(jobId);
+  const job = await Job.findById(jobId).select('title customer assignedWorker');
   if (!job) return res.status(404).json({ error: 'Job not found' });
 
-  const dispute = await Dispute.create({
-    job: jobId,
+  // Only the two parties to a hired job can raise a dispute, and it is always
+  // raised against the other party.
+  const userId = String(req.user._id);
+  const isCustomer = String(job.customer) === userId;
+  const isWorker = job.assignedWorker && String(job.assignedWorker) === userId;
+  if (!job.assignedWorker || (!isCustomer && !isWorker)) {
+    return res.status(403).json({ error: 'Only the customer and hired worker can raise a dispute on this job' });
+  }
+
+  const alreadyOpen = await Dispute.exists({
+    job: job._id,
     raisedBy: req.user._id,
-    against: againstUserId,
-    reason,
-    description,
+    status: { $in: ['open', 'under-review'] },
   });
+  if (alreadyOpen) {
+    return res.status(409).json({ error: 'You already have an open dispute on this job' });
+  }
+
+  const dispute = await Dispute.create({
+    job: job._id,
+    raisedBy: req.user._id,
+    against: isCustomer ? job.assignedWorker : job.customer,
+    reason: cleanReason,
+    description: cleanDescription,
+  });
+
+  const againstId = isCustomer ? job.assignedWorker : job.customer;
+  await createNotification(againstId, {
+    type: 'dispute_raised',
+    title: 'A dispute was raised',
+    message: `A dispute was raised on "${job.title}": ${cleanReason}. An administrator will review it.`,
+    href: isCustomer ? '/worker/dashboard' : `/customer/job/${job._id}`,
+  }).catch(() => null);
 
   return res.status(201).json({ message: 'Dispute raised successfully', dispute });
 }

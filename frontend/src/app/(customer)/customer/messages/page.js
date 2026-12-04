@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
   Send,
-  MoreVertical,
+
   Image as ImageIcon,
   Check,
   CheckCheck,
@@ -16,6 +16,8 @@ import * as api from '@/lib/api';
 import { getRealtimeSocket } from '@/lib/realtime';
 import { useToast } from '@/components/ui/ToastProvider';
 import { SkeletonBlock } from '@/components/ui/LoadingStates';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 const MAX_CHAT_IMAGE_SIZE = 5 * 1024 * 1024;
 const CHAT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -39,6 +41,13 @@ export default function MessagesPage() {
   const typingConversationRef = useRef(null);
   const imageInputRef = useRef(null);
   const { push: showToast } = useToast();
+  const { t, tCategory, locale } = useLanguage();
+  const [query, setQuery] = useState('');
+  const timeLocale = locale === 'ur' ? 'ur-PK' : 'en-PK';
+  const roleLabel = (person) => (person?.serviceCategory
+    ? tCategory(person.serviceCategory)
+    : person?.role === 'worker' ? t('payments.worker') : person?.role === 'customer' ? t('payments.customer') : '');
+  const formatClock = (date) => (date ? new Date(date).toLocaleTimeString(timeLocale, { hour: '2-digit', minute: '2-digit' }) : '');
 
   useEffect(() => {
     let cancelled = false;
@@ -70,16 +79,17 @@ export default function MessagesPage() {
             ]);
             setIsMessagesLoading(true);
             setActiveConv(conversation);
-          }).catch((err) => showToast(err.message || 'Unable to start conversation.', 'error'));
+          }).catch((err) => showToast(err.message || t('chat.startFailed'), 'error'));
         }
       })
       .catch((err) => {
-        if (!cancelled) showToast(err.message || 'Unable to load conversations.', 'error');
+        if (!cancelled) showToast(err.message || t('chat.loadFailed'), 'error');
       })
       .finally(() => {
         if (!cancelled) setIsConversationsLoading(false);
       });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showToast]);
 
   useEffect(() => {
@@ -91,7 +101,7 @@ export default function MessagesPage() {
         String(conversation._id) === String(conversationId)
           ? {
             ...conversation,
-            lastMessage: incoming.text || (incoming.imageUrl ? 'Image attachment' : ''),
+            lastMessage: incoming.text || (incoming.imageUrl ? t('chat.photo') : ''),
             lastMessageAt: incoming.createdAt || new Date().toISOString(),
             unreadCount: String(conversationId) === String(activeConv._id)
               ? 0
@@ -109,7 +119,7 @@ export default function MessagesPage() {
       });
       api.getMessages(activeConv._id)
         .then((data) => setMessages(data.messages || []))
-        .catch((err) => showToast(err.message || 'Unable to update read status.', 'error'));
+        .catch((err) => showToast(err.message || t('chat.readFailed'), 'error'));
     };
     const onMessageSent = ({ conversationId, message: outgoing }) => {
       if (String(conversationId) !== String(activeConv._id)) return;
@@ -135,7 +145,7 @@ export default function MessagesPage() {
       }
       setTypingState({
         conversationId: String(conversationId),
-        role: role === 'customer' ? 'Customer' : 'Worker',
+        role,
       });
       typingResetRef.current = setTimeout(() => setTypingState(null), 2500);
     };
@@ -155,6 +165,7 @@ export default function MessagesPage() {
       socket.off('message:status', onMessageStatus);
       socket.off('conversation:typing', onTyping);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConv, myUserId, showToast]);
 
   useEffect(() => {
@@ -171,12 +182,14 @@ export default function MessagesPage() {
         )));
       })
       .catch((err) => {
-        if (!cancelled) showToast(err.message || 'Unable to load messages.', 'error');
+        if (!cancelled) showToast(err.message || t('chat.messagesFailed'), 'error');
       })
       .finally(() => {
         if (!cancelled) setIsMessagesLoading(false);
       });
     return () => { cancelled = true; };
+    // t only supplies fallback error text; switching language must not reload the chat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConv, showToast]);
 
   useEffect(() => {
@@ -226,13 +239,13 @@ export default function MessagesPage() {
       setSelectedImage(null);
       setConversations((current) => current.map((conversation) => (
         String(conversation._id) === String(activeConv._id)
-          ? { ...conversation, lastMessage: text || (image ? 'Image attachment' : ''), lastMessageAt: outgoing.createdAt }
+          ? { ...conversation, lastMessage: text || (image ? t('chat.photo') : ''), lastMessageAt: outgoing.createdAt }
           : conversation
       )));
     } catch (err) {
       setMessages((current) => current.filter((item) => item._id !== optimisticId));
       setMessage(text);
-      showToast(err.message || 'Unable to send message.', 'error');
+      showToast(err.message || t('chat.sendFailed'), 'error');
     } finally {
       setIsSending(false);
     }
@@ -243,11 +256,11 @@ export default function MessagesPage() {
     event.target.value = '';
     if (!file) return;
     if (!CHAT_IMAGE_TYPES.includes(file.type)) {
-      showToast('Choose a PNG, JPEG, or WebP image.', 'error');
+      showToast(t('chat.badType'), 'error');
       return;
     }
     if (file.size > MAX_CHAT_IMAGE_SIZE) {
-      showToast('Images must be 5 MB or smaller.', 'error');
+      showToast(t('chat.tooBig'), 'error');
       return;
     }
     setSelectedImage({
@@ -294,20 +307,23 @@ export default function MessagesPage() {
         ${!showMobileList ? 'hidden md:flex' : 'flex'}
       `}>
         <div className="p-6 border-b border-neutral-100">
-          <h1 className="text-2xl font-black text-text-primary tracking-tight">Messages</h1>
+          <h1 className="text-2xl font-black text-text-primary tracking-tight">{t('chat.title')}</h1>
           <div className="relative mt-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-tertiary" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-tertiary" />
             <input 
               type="text" 
-              placeholder="Search conversations..." 
-              className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-border rounded-xl text-sm font-medium outline-none focus:border-primary transition-all"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('chat.search')}
+              aria-label={t('chat.search')} 
+              className="w-full ps-10 pe-4 py-2.5 bg-neutral-50 border border-border rounded-xl text-sm font-medium outline-none focus:border-primary transition-all"
             />
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {isConversationsLoading ? (
-            <div className="space-y-4 p-4" role="status" aria-label="Loading conversations">
+            <div className="space-y-4 p-4" role="status" aria-label={t('common.loading')}>
               {Array.from({ length: 5 }, (_, index) => (
                 <div key={index} className="flex items-center gap-4">
                   <SkeletonBlock className="h-12 w-12 shrink-0 rounded-full" />
@@ -319,8 +335,11 @@ export default function MessagesPage() {
               ))}
             </div>
           ) : conversations.length === 0 ? (
-            <div className="p-8 text-center text-sm text-text-tertiary">No conversations yet.</div>
-          ) : conversations.map((conv) => {
+            <div className="p-8 text-center text-sm text-text-tertiary">{t('chat.noConversations')}</div>
+          ) : conversations.filter((conv) => {
+            const q = query.trim().toLowerCase();
+            return !q || String(getOtherParticipant(conv).name || '').toLowerCase().includes(q);
+          }).map((conv) => {
             const other = getOtherParticipant(conv);
             const lastMsg = conv.lastMessage;
             return (
@@ -332,7 +351,7 @@ export default function MessagesPage() {
                   setShowMobileMobileList(false);
                 }}
                 className={`
-                  w-full p-4 flex gap-4 transition-all border-l-4
+                  w-full p-4 flex gap-4 transition-all border-s-4
                   ${activeConv?._id === conv._id
                     ? 'bg-primary-subtle border-primary'
                     : 'bg-white border-transparent hover:bg-neutral-50'}
@@ -349,20 +368,22 @@ export default function MessagesPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex-1 min-w-0 text-left">
+                <div className="flex-1 min-w-0 text-start">
                   <div className="flex justify-between items-start mb-1">
-                    <h4 className="font-black text-text-primary text-sm truncate">{other.name || 'Unknown'}</h4>
+                    <h4 className="font-black text-text-primary text-sm truncate">{other.name || t('chat.unknown')}</h4>
                     <span className="text-[10px] font-bold text-text-tertiary uppercase">
-                      {conv.updatedAt ? new Date(conv.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                      {formatClock(conv.updatedAt)}
                     </span>
                   </div>
-                  <p className="text-xs text-text-secondary font-medium mb-1 uppercase tracking-widest">{other.serviceCategory || other.role || ''}</p>
-                  <p className="text-xs truncate font-medium text-text-tertiary">
-                    {lastMsg?.text || lastMsg?.content || (typeof lastMsg === 'string' ? lastMsg : 'No messages yet')}
-                  </p>
+                  <p className="text-xs text-text-secondary font-medium mb-1 uppercase tracking-widest">{roleLabel(other)}</p>
+                  <AutoText
+                    as="p"
+                    className="text-xs truncate font-medium text-text-tertiary"
+                    text={lastMsg?.text || lastMsg?.content || (typeof lastMsg === 'string' ? lastMsg : '') || t('chat.noMessages')}
+                  />
                 </div>
                 {conv.unreadCount > 0 && (
-                  <span className="self-center flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-black text-white" aria-label={`${conv.unreadCount} unread messages`}>
+                  <span className="self-center flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-black text-white" aria-label={t('chat.unread', { count: conv.unreadCount })}>
                     {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
                   </span>
                 )}
@@ -383,8 +404,9 @@ export default function MessagesPage() {
             <button
               onClick={() => setShowMobileMobileList(true)}
               className="md:hidden p-2 hover:bg-neutral-100 rounded-xl transition-colors"
+              aria-label={t('chat.backToList')}
             >
-              <ChevronLeft className="w-5 h-5 text-text-secondary" />
+              <ChevronLeft className="w-5 h-5 text-text-secondary rtl:rotate-180" />
             </button>
             {activeConv && (() => {
               const other = getOtherParticipant(activeConv);
@@ -400,38 +422,29 @@ export default function MessagesPage() {
                     )}
                   </div>
                   <div>
-                    <h3 className="font-black text-text-primary leading-tight">{other.name || 'Unknown'}</h3>
-                    <p className={`text-[10px] font-black uppercase tracking-widest mt-0.5 ${typingRole ? 'text-primary-600' : 'text-text-tertiary'}`} aria-live="polite">
-                      {typingRole ? `${typingRole} is typing…` : (other.serviceCategory || other.role || 'User')}
+                    <h3 className="font-black text-text-primary leading-tight">{other.name || t('chat.unknown')}</h3>
+                    <p className={`text-[10px] font-black uppercase tracking-widest mt-0.5 ${typingRole ? 'text-green-800' : 'text-text-tertiary'}`} aria-live="polite">
+                      {typingRole
+                        ? t(typingRole === 'customer' ? 'chat.customerTyping' : 'chat.workerTyping')
+                        : roleLabel(other)}
                     </p>
                   </div>
                 </>
               );
             })()}
           </div>
-          <div className="flex items-center gap-2">
-            <button className="p-2.5 text-text-secondary hover:bg-neutral-100 rounded-xl transition-colors">
-              <MoreVertical className="w-5 h-5" />
-            </button>
-          </div>
         </div>
 
         {/* Messages Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-neutral-50/30">
-          <div className="flex justify-center">
-            <span className="px-4 py-1.5 bg-white border border-border rounded-full text-[10px] font-black text-text-tertiary uppercase tracking-widest shadow-sm">
-              Today
-            </span>
-          </div>
-
           {isMessagesLoading ? (
-            <div className="space-y-5 py-6" role="status" aria-label="Loading messages">
+            <div className="space-y-5 py-6" role="status" aria-label={t('common.loading')}>
               <SkeletonBlock className="h-12 w-3/5 max-w-md rounded-2xl" />
-              <SkeletonBlock className="ml-auto h-16 w-2/3 max-w-lg rounded-2xl" />
+              <SkeletonBlock className="ms-auto h-16 w-2/3 max-w-lg rounded-2xl" />
               <SkeletonBlock className="h-14 w-1/2 max-w-sm rounded-2xl" />
             </div>
           ) : messages.length === 0 ? (
-            <div className="text-center text-sm text-text-tertiary py-12">No messages yet. Say hello!</div>
+            <div className="text-center text-sm text-text-tertiary py-12">{t('chat.sayHello')}</div>
           ) : messages.map((msg) => {
             const isMe = msg.sender?._id === myUserId || msg.sender === myUserId;
             return (
@@ -439,36 +452,36 @@ export default function MessagesPage() {
                 <div className={`
                   max-w-[80%] md:max-w-[70%] p-4 rounded-2xl shadow-sm
                   ${isMe
-                    ? 'bg-primary text-white rounded-tr-none'
-                    : 'bg-white border border-neutral-100 text-text-primary rounded-tl-none'}
+                    ? 'bg-primary text-white rounded-se-none'
+                    : 'bg-white border border-neutral-100 text-text-primary rounded-ss-none'}
                 `}>
                   {msg.imageUrl && (
                     <button
                       type="button"
                       className="mb-2 block overflow-hidden rounded-xl"
                       onClick={() => setPreviewImage(api.getImageUrl(msg.imageUrl))}
-                      aria-label="View image attachment"
+                      aria-label={t('chat.viewPhoto')}
                     >
                       <img
                         src={api.getImageUrl(msg.imageUrl)}
-                        alt="Chat attachment"
+                        alt={t('chat.photo')}
                         className="max-h-72 max-w-full rounded-xl object-contain"
                         loading="lazy"
                       />
                     </button>
                   )}
                   {(msg.text || msg.content) && (
-                    <p className="text-sm font-medium leading-relaxed">{msg.text || msg.content}</p>
+                    <AutoText as="p" className="text-sm font-medium leading-relaxed whitespace-pre-line" text={msg.text || msg.content} />
                   )}
                   <div className={`flex items-center gap-1 mt-2 ${isMe ? 'justify-end text-primary-light' : 'justify-start text-text-tertiary'}`}>
                     <span className="text-[9px] font-bold uppercase">
-                      {msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                      {formatClock(msg.createdAt)}
                     </span>
                     {isMe && (msg.deliveryStatus === 'read' || msg.isRead
-                      ? <CheckCheck className="w-4 h-4 text-emerald-300" aria-label="Read" />
+                      ? <CheckCheck className="w-4 h-4 text-emerald-300" aria-label={t('chat.read')} />
                       : msg.deliveryStatus === 'delivered'
-                        ? <CheckCheck className="w-4 h-4 text-primary-light" aria-label="Delivered" />
-                        : <Check className="w-3 h-3" aria-label="Sent" />
+                        ? <CheckCheck className="w-4 h-4 text-primary-light" aria-label={t('chat.delivered')} />
+                        : <Check className="w-3 h-3" aria-label={t('chat.sent')} />
                     )}
                   </div>
                 </div>
@@ -482,7 +495,7 @@ export default function MessagesPage() {
         <div className="p-4 md:p-6 bg-white border-t border-neutral-100">
           {selectedImage && (
             <div className="mx-auto mb-3 flex max-w-5xl items-center gap-3 rounded-xl border border-border bg-neutral-50 p-2">
-              <img src={selectedImage.previewUrl} alt="Selected attachment preview" className="h-14 w-14 rounded-lg object-cover" />
+              <img src={selectedImage.previewUrl} alt="" className="h-14 w-14 rounded-lg object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-text-primary">{selectedImage.file.name}</p>
                 <p className="text-xs text-text-tertiary">{(selectedImage.file.size / (1024 * 1024)).toFixed(1)} MB</p>
@@ -491,7 +504,7 @@ export default function MessagesPage() {
                 type="button"
                 onClick={() => setSelectedImage(null)}
                 className="rounded-lg p-2 text-text-tertiary hover:bg-neutral-200"
-                aria-label="Remove selected image"
+                aria-label={t('chat.removePhoto')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -505,13 +518,13 @@ export default function MessagesPage() {
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handleImageSelection}
                 className="hidden"
-                aria-label="Choose an image to attach"
+                aria-label={t('chat.attachPhoto')}
               />
               <button
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
                 className="rounded-xl p-2 text-text-tertiary transition-colors hover:text-primary"
-                aria-label="Attach an image"
+                aria-label={t('chat.attachPhoto')}
               >
                 <ImageIcon className="h-5 w-5" />
               </button>
@@ -523,7 +536,8 @@ export default function MessagesPage() {
                 value={message}
                 onChange={handleMessageChange}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                placeholder="Type your message..."
+                placeholder={t('chat.typeMessage')}
+                aria-label={t('chat.typeMessage')}
                 className="flex-1 bg-transparent border-none outline-none text-sm font-medium text-text-primary placeholder:text-text-tertiary"
               />
             </div>
@@ -531,9 +545,10 @@ export default function MessagesPage() {
             <button
               onClick={handleSend}
               disabled={(!message.trim() && !selectedImage) || isSending}
+              aria-label={t('chat.send')}
               className="mb-1 p-3.5 bg-primary text-white rounded-2xl shadow-lg shadow-primary/20 hover:bg-primary-hover active:scale-95 transition-all disabled:opacity-50"
             >
-              <Send className="w-5 h-5" />
+              <Send className="w-5 h-5 rtl:-scale-x-100" />
             </button>
           </div>
         </div>
@@ -543,20 +558,20 @@ export default function MessagesPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Image preview"
+          aria-label={t('chat.viewPhoto')}
           onClick={() => setPreviewImage(null)}
         >
           <button
             type="button"
-            className="absolute right-4 top-4 rounded-full bg-black/50 p-3 text-white hover:bg-black/70"
+            className="absolute end-4 top-4 rounded-full bg-black/50 p-3 text-white hover:bg-black/70"
             onClick={() => setPreviewImage(null)}
-            aria-label="Close image preview"
+            aria-label={t('common.close')}
           >
             <X className="h-6 w-6" />
           </button>
           <img
             src={previewImage}
-            alt="Full-size chat attachment"
+            alt=""
             className="max-h-full max-w-full object-contain"
             onClick={(event) => event.stopPropagation()}
           />

@@ -1,881 +1,479 @@
 'use client';
 
-import { useState, useReducer, useEffect } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowLeft, Check, CheckCircle2, Circle, ClipboardList, Eye, EyeOff, RotateCcw, ShieldCheck, Wrench } from 'lucide-react';
 import * as api from '@/lib/api';
-import {
-  User,
-  Mail,
-  Lock,
-  EyeOff,
-  Eye,
-  Phone,
-  Upload,
-  Camera,
-  X,
-  AlertCircle,
-  CheckCircle,
-  ArrowRight,
-  ArrowLeft,
-  ShieldCheck,
-  RotateCcw,
-} from 'lucide-react';
-import { AuthShell } from '@/components/auth/AuthShell';
-import { StepIndicator } from '@/components/auth/StepIndicator';
-import { PasswordStrength } from '@/components/auth/PasswordStrength';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { AuthShell, AuthCard, FieldError } from '@/components/auth/AuthShell';
 import { OtpInput } from '@/components/auth/OtpInput';
 import Button from '@/components/ui/Button';
+import { fieldClass } from '@/components/ui/Chip';
+import AutoText from '@/components/i18n/AutoText';
+
+// Step order: who you are first, so the rest can speak to you.
+const STEPS = ['role', 'details', 'password', 'verify'];
 
 const initialState = {
   step: 1,
+  role: null,
   fullName: '',
   phone: '',
   email: '',
-  role: null,
   password: '',
   confirmPassword: '',
-  cnicFront: null,
-  cnicBack: null,
+  showPassword: false,
   errors: {},
   isLoading: false,
-  showPassword: false,
-  showConfirmPassword: false,
   userId: null,
   timeLeft: 59,
-  showResend: false,
 };
 
-const signupReducer = (state, action) => {
+function reducer(state, action) {
   switch (action.type) {
-    case 'SET_FIELD':
-      return { ...state, [action.field]: action.value };
-    case 'SET_ERROR':
-      return { ...state, errors: { ...state.errors, [action.field]: action.error } };
-    case 'CLEAR_ERRORS':
-      return { ...state, errors: {} };
-    case 'SET_STEP':
+    case 'field':
+      return { ...state, [action.field]: action.value, errors: { ...state.errors, [action.field]: null, general: null } };
+    case 'errors':
+      return { ...state, errors: action.errors };
+    case 'step':
       return { ...state, step: action.step, errors: {} };
-    case 'SET_LOADING':
+    case 'loading':
       return { ...state, isLoading: action.value };
-    case 'SET_TIME_LEFT':
-      return { ...state, timeLeft: action.value };
-    case 'SET_SHOW_RESEND':
-      return { ...state, showResend: action.value };
-    case 'RESET':
-      return initialState;
+    case 'tick':
+      return { ...state, timeLeft: Math.max(0, state.timeLeft - 1) };
+    case 'resetTimer':
+      return { ...state, timeLeft: 59 };
     default:
       return state;
   }
-};
+}
 
-const validateStep1 = (state) => {
-  const errors = {};
+// Letters from any script (so Urdu names work), spaces, dots, apostrophes and hyphens.
+const NAME_PATTERN = /^[\p{L}\p{M}\s.'-]+$/u;
+const SPECIAL = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/;
 
-  if (!state.fullName.trim()) {
-    errors.fullName = 'Full name is required';
-  } else if (state.fullName.trim().length < 3) {
-    errors.fullName = 'Name must be at least 3 characters';
-  } else if (!/^[a-zA-Z\s-]+$/.test(state.fullName)) {
-    errors.fullName = 'Name can only contain letters, spaces, and hyphens';
-  }
+const passwordRules = (password) => [
+  { key: 'length', ok: password.length >= 8 },
+  { key: 'upper', ok: /[A-Z]/.test(password) },
+  { key: 'number', ok: /[0-9]/.test(password) },
+  { key: 'special', ok: SPECIAL.test(password) },
+];
 
-  if (!state.phone.trim()) {
-    errors.phone = 'Phone number is required';
-  } else if (!/^\d{10}$/.test(state.phone.replace(/\D/g, ''))) {
-    errors.phone = 'Phone number must be exactly 10 digits';
-  }
+function PasswordChecklist({ password }) {
+  const { t } = useLanguage();
+  const rules = passwordRules(password);
+  return (
+    <div id="password-rules" className="mt-3 rounded-2xl bg-neutral-50 p-4">
+      <p className="font-bold">{t('auth.password.rulesTitle')}</p>
+      <ul className="mt-2 space-y-1.5">
+        {rules.map(({ key, ok }) => (
+          <li key={key} className={`flex items-center gap-2 ${ok ? 'font-bold text-green-700' : 'text-neutral-600'}`}>
+            {ok ? <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" /> : <Circle className="h-5 w-5 shrink-0 text-neutral-300" aria-hidden="true" />}
+            {t(`auth.password.${key}`)}
+            <span className="sr-only">{ok ? '✓' : ''}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
-  if (state.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
-    errors.email = 'Please enter a valid email address';
-  }
-
-  return errors;
-};
-
-const validateStep2 = (state) => {
-  if (!state.role) {
-    return { role: 'Please select a role' };
-  }
-  return {};
-};
-
-const validateStep3 = (state) => {
-  const errors = {};
-
-  if (!state.password) {
-    errors.password = 'Password is required';
-  } else if (state.password.length < 8) {
-    errors.password = 'Password must be at least 8 characters';
-  } else if (!/[A-Z]/.test(state.password)) {
-    errors.password = 'Password must contain at least one uppercase letter';
-  } else if (!/[0-9]/.test(state.password)) {
-    errors.password = 'Password must contain at least one number';
-  } else if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(state.password)) {
-    errors.password = 'Password must contain at least one special character';
-  }
-
-  if (!state.confirmPassword) {
-    errors.confirmPassword = 'Please confirm your password';
-  } else if (state.password !== state.confirmPassword) {
-    errors.confirmPassword = 'Passwords do not match';
-  }
-
-  return errors;
-};
+function Steps({ current }) {
+  const { t } = useLanguage();
+  return (
+    <ol className="mb-6 grid grid-cols-4 gap-2" aria-label={`${current} / ${STEPS.length}`}>
+      {STEPS.map((key, index) => {
+        const n = index + 1;
+        const done = n < current;
+        const active = n === current;
+        return (
+          <li key={key} aria-current={active ? 'step' : undefined} className="flex flex-col items-center gap-1.5 text-center">
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-latin font-bold ${
+                done ? 'border-green-500 bg-green-500 text-green-900' : active ? 'border-green-800 bg-green-800 text-white' : 'border-neutral-300 bg-white text-neutral-600'
+              }`}
+            >
+              {done ? <Check className="h-5 w-5" aria-hidden="true" /> : n}
+            </span>
+            <span className={`t-body-sm ${active ? 'font-bold text-green-800' : 'text-neutral-600'}`}>{t(`auth.signup.steps.${key}`)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function SignupPage() {
+  const { t } = useLanguage();
   const router = useRouter();
-  const [state, dispatch] = useReducer(signupReducer, initialState);
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const headingRef = useRef(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedRole = params.get('role');
     const intendedUrl = params.get('intendedUrl');
     if (requestedRole === 'customer' || requestedRole === 'worker') {
-      dispatch({ type: 'SET_FIELD', field: 'role', value: requestedRole });
+      dispatch({ type: 'field', field: 'role', value: requestedRole });
     }
     if (intendedUrl?.startsWith('/') && !intendedUrl.startsWith('//')) {
       sessionStorage.setItem('signupIntendedUrl', intendedUrl);
     }
   }, []);
 
-  const handleFieldChange = (field, value) => {
-    dispatch({ type: 'SET_FIELD', field, value });
-    dispatch({ type: 'SET_ERROR', field, error: null });
-  };
+  // Move focus to each new step's heading so screen readers announce it.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [state.step]);
 
   useEffect(() => {
-    if (state.step === 4) {
-      if (state.timeLeft <= 0) {
-        dispatch({ type: 'SET_SHOW_RESEND', value: true });
-        return;
-      }
-      const timer = setInterval(() => {
-        dispatch({ type: 'SET_TIME_LEFT', value: state.timeLeft - 1 });
-      }, 1000);
-      return () => clearInterval(timer);
-    }
+    if (state.step !== 4 || state.timeLeft <= 0) return undefined;
+    const timer = setTimeout(() => dispatch({ type: 'tick' }), 1000);
+    return () => clearTimeout(timer);
   }, [state.step, state.timeLeft]);
 
-  const handleNext = async () => {
-    let errors = {};
-
-    if (state.step === 1) {
-      errors = validateStep1(state);
-      if (Object.keys(errors).length === 0) {
-        dispatch({ type: 'SET_LOADING', value: true });
-        try {
-          const { phoneAvailable, emailAvailable } = await api.checkAvailability({
-            phone: '+92' + state.phone,
-            email: state.email || undefined,
-          });
-
-          if (!phoneAvailable) {
-            errors.phone = 'This phone number is already registered';
-          }
-          if (!emailAvailable) {
-            errors.email = 'This email address is already registered';
-          }
-        } catch (err) {
-          dispatch({ type: 'SET_ERROR', field: 'general', error: 'Failed to check availability. Please try again.' });
-          dispatch({ type: 'SET_LOADING', value: false });
-          return;
-        }
-        dispatch({ type: 'SET_LOADING', value: false });
-      }
-    } else if (state.step === 2) {
-      errors = validateStep2(state);
-    } else if (state.step === 3) {
-      errors = validateStep3(state);
-      if (Object.keys(errors).length === 0) {
-        handleSubmit();
-        return;
-      }
-    }
-
-    if (Object.keys(errors).length > 0) {
-      Object.keys(errors).forEach((field) => {
-        dispatch({ type: 'SET_ERROR', field, error: errors[field] });
-      });
-      return;
-    }
-
-    if (state.step < 3) {
-      dispatch({ type: 'SET_STEP', step: state.step + 1 });
-    }
+  const set = (field, value) => dispatch({ type: 'field', field, value });
+  const fail = (errors) => {
+    dispatch({ type: 'errors', errors });
+    const first = Object.keys(errors)[0];
+    if (first) document.getElementById(first)?.focus();
   };
 
-  const handleBack = () => {
-    if (state.step > 1 && state.step < 4) {
-      dispatch({ type: 'SET_STEP', step: state.step - 1 });
-    }
+  const validateDetails = () => {
+    const errors = {};
+    const name = state.fullName.trim();
+    if (!name) errors.fullName = t('auth.signup.errors.nameRequired');
+    else if (name.length < 3) errors.fullName = t('auth.signup.errors.nameShort');
+    else if (!NAME_PATTERN.test(name)) errors.fullName = t('auth.signup.errors.nameInvalid');
+    if (!state.phone) errors.phone = t('auth.signup.errors.phoneRequired');
+    else if (!/^3\d{9}$/.test(state.phone)) errors.phone = t('auth.signup.errors.phoneInvalid');
+    if (state.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) errors.email = t('auth.signup.errors.emailInvalid');
+    return errors;
   };
 
-  const handleSubmit = async () => {
-    dispatch({ type: 'SET_LOADING', value: true });
+  const validatePassword = () => {
+    const errors = {};
+    if (!state.password) errors.password = t('auth.signup.errors.passwordRequired');
+    else if (passwordRules(state.password).some((r) => !r.ok)) errors.password = t('auth.signup.errors.passwordWeak');
+    if (!state.confirmPassword) errors.confirmPassword = t('auth.signup.errors.confirmRequired');
+    else if (state.password !== state.confirmPassword) errors.confirmPassword = t('auth.signup.errors.mismatch');
+    return errors;
+  };
+
+  const createAccount = async () => {
+    dispatch({ type: 'loading', value: true });
     try {
       const data = await api.signup({
-        name: state.fullName,
-        phone: '+92' + state.phone,
+        name: state.fullName.trim(),
+        phone: `+92${state.phone}`,
         email: state.email || undefined,
         role: state.role,
         password: state.password,
       });
-      dispatch({ type: 'SET_FIELD', field: 'userId', value: data.userId });
+      set('userId', data.userId);
       localStorage.setItem('pendingUserId', data.userId);
-      localStorage.setItem('pendingPhone', '+92' + state.phone);
-      if (data.otp) {
-        console.log('DEV OTP:', data.otp);
-        localStorage.setItem('devOtp', data.otp);
-      }
-      
-      // Handle CNIC if worker (though redirecting to onboarding soon)
-      if (state.role === 'worker' && (state.cnicFront?.preview || state.cnicBack?.preview)) {
-        try {
-          sessionStorage.setItem('pendingCnic', JSON.stringify({
-            front: state.cnicFront?.preview || null,
-            back: state.cnicBack?.preview || null,
-          }));
-        } catch {}
-      }
-
-      dispatch({ type: 'SET_LOADING', value: false });
-      dispatch({ type: 'SET_STEP', step: 4 });
+      localStorage.setItem('pendingPhone', `+92${state.phone}`);
+      if (data.otp) localStorage.setItem('devOtp', data.otp);
+      dispatch({ type: 'step', step: 4 });
     } catch (err) {
-      dispatch({ type: 'SET_ERROR', field: 'general', error: err.message });
-      dispatch({ type: 'SET_LOADING', value: false });
+      dispatch({ type: 'errors', errors: { general: err.message } });
+    } finally {
+      dispatch({ type: 'loading', value: false });
     }
   };
 
-  const handleOtpComplete = async (otp) => {
-    dispatch({ type: 'SET_LOADING', value: true });
-    dispatch({ type: 'SET_ERROR', field: 'otp', error: null });
-
-    const userId = state.userId || localStorage.getItem('pendingUserId');
-    if (!userId) {
-      dispatch({ type: 'SET_ERROR', field: 'otp', error: 'Session expired. Please start again.' });
-      dispatch({ type: 'SET_LOADING', value: false });
-      return;
+  const next = async (event) => {
+    event?.preventDefault();
+    if (state.step === 1) {
+      if (!state.role) return fail({ role: t('auth.signup.errors.roleRequired') });
+      return dispatch({ type: 'step', step: 2 });
     }
+    if (state.step === 2) {
+      const errors = validateDetails();
+      if (Object.keys(errors).length) return fail(errors);
+      dispatch({ type: 'loading', value: true });
+      try {
+        const { phoneAvailable, emailAvailable } = await api.checkAvailability({ phone: `+92${state.phone}`, email: state.email || undefined });
+        const taken = {};
+        if (!phoneAvailable) taken.phone = t('auth.signup.errors.phoneTaken');
+        if (!emailAvailable) taken.email = t('auth.signup.errors.emailTaken');
+        if (Object.keys(taken).length) return fail(taken);
+        dispatch({ type: 'step', step: 3 });
+      } catch {
+        dispatch({ type: 'errors', errors: { general: t('auth.signup.errors.availability') } });
+      } finally {
+        dispatch({ type: 'loading', value: false });
+      }
+      return undefined;
+    }
+    if (state.step === 3) {
+      const errors = validatePassword();
+      if (Object.keys(errors).length) return fail(errors);
+      return createAccount();
+    }
+    return undefined;
+  };
 
+  const verify = async (otp) => {
+    const userId = state.userId || localStorage.getItem('pendingUserId');
+    if (!userId) return dispatch({ type: 'errors', errors: { otp: t('auth.signup.errors.session') } });
+    dispatch({ type: 'loading', value: true });
     try {
       const data = await api.verifyOtp({ userId, otp });
-      localStorage.removeItem('pendingUserId');
-      localStorage.removeItem('pendingPhone');
-      localStorage.removeItem('devOtp');
-
+      ['pendingUserId', 'pendingPhone', 'devOtp'].forEach((key) => localStorage.removeItem(key));
       const role = data.user?.role || state.role;
-      
-      // Upload CNIC if available and role is worker
       if (role === 'worker') {
-        try {
-          const cnicRaw = sessionStorage.getItem('pendingCnic');
-          if (cnicRaw) {
-            sessionStorage.removeItem('pendingCnic');
-            const cnicData = JSON.parse(cnicRaw);
-            const fd = new FormData();
-            if (cnicData.front) {
-              const blob = await fetch(cnicData.front).then((r) => r.blob());
-              fd.append('cnicFront', blob, 'cnic-front.jpg');
-            }
-            if (cnicData.back) {
-              const blob = await fetch(cnicData.back).then((r) => r.blob());
-              fd.append('cnicBack', blob, 'cnic-back.jpg');
-            }
-            if (fd.has('cnicFront') || fd.has('cnicBack')) {
-              await api.uploadCnic(fd);
-            }
-          }
-        } catch (e) {
-          console.error('CNIC upload failed:', e);
-        }
         router.push('/onboarding');
       } else {
-        const intendedUrl = sessionStorage.getItem('signupIntendedUrl');
+        const intended = sessionStorage.getItem('signupIntendedUrl');
         sessionStorage.removeItem('signupIntendedUrl');
-        router.push(intendedUrl?.startsWith('/customer/') ? intendedUrl : '/customer/dashboard');
+        router.push(intended?.startsWith('/customer/') ? intended : '/customer/dashboard');
       }
     } catch (err) {
-      dispatch({ type: 'SET_ERROR', field: 'otp', error: err.message || 'Invalid code.' });
-      dispatch({ type: 'SET_LOADING', value: false });
+      dispatch({ type: 'errors', errors: { otp: err.message || t('auth.signup.errors.code') } });
+      dispatch({ type: 'loading', value: false });
     }
+    return undefined;
   };
 
-  const handleResendOtp = async () => {
-    dispatch({ type: 'SET_TIME_LEFT', value: 59 });
-    dispatch({ type: 'SET_SHOW_RESEND', value: false });
+  const resend = async () => {
+    dispatch({ type: 'resetTimer' });
     const userId = state.userId || localStorage.getItem('pendingUserId');
     if (!userId) return;
     try {
       const data = await api.resendOtp({ userId });
-      if (data.otp) {
-        console.log('DEV OTP:', data.otp);
-        localStorage.setItem('devOtp', data.otp);
-      }
+      if (data.otp) localStorage.setItem('devOtp', data.otp);
     } catch (err) {
-      console.error('Resend OTP error:', err.message);
+      dispatch({ type: 'errors', errors: { otp: err.message } });
     }
   };
 
+  const errorClass = (field) => (state.errors[field] ? '!border-red-600 bg-red-50' : '');
+  const heading = (title, body) => (
+    <>
+      <h1 ref={headingRef} tabIndex={-1} className="t-heading-xl outline-none">{title}</h1>
+      {body && <p className="mt-2 text-lg text-neutral-600">{body}</p>}
+    </>
+  );
+
   return (
     <AuthShell>
-      <div className="w-full max-w-md">
-        <StepIndicator currentStep={state.step} completedSteps={Array.from({ length: state.step - 1 }, (_, i) => i + 1)} />
-
-        {/* Step 1: Profile */}
-        {state.step === 1 && <Step1 state={state} handleFieldChange={handleFieldChange} />}
-
-        {/* Step 2: Details */}
-        {state.step === 2 && <Step2 state={state} handleFieldChange={handleFieldChange} />}
-
-        {/* Step 3: Security */}
-        {state.step === 3 && <Step3 state={state} handleFieldChange={handleFieldChange} />}
-
-        {/* Step 4: Verification */}
-        {state.step === 4 && (
-          <StepVerify 
-            state={state} 
-            handleOtpComplete={handleOtpComplete} 
-            handleResend={handleResendOtp}
-          />
-        )}
-
-        {state.errors.general && (
-          <div className="mt-4 p-4 bg-error-light border border-error/20 rounded-xl flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 text-error shrink-0" />
-            <p className="text-sm text-error font-medium">{state.errors.general}</p>
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        {state.step < 4 && (
-          <div className="flex gap-3 mt-8 justify-center">
-            {state.step > 1 && (
-              <Button
-                variant="outline"
-                size="md"
-                disabled={state.isLoading}
-                onClick={handleBack}
-                className="flex items-center gap-2"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
+      <div className="w-full max-w-[560px]">
+        <Steps current={state.step} />
+        <AuthCard>
+          <form onSubmit={next} noValidate>
+            {state.step === 1 && (
+              <fieldset>
+                <legend className="w-full">{heading(t('auth.signup.roleTitle'), t('auth.signup.roleBody'))}</legend>
+                <div id="role" tabIndex={-1} className="mt-6 grid gap-3 outline-none">
+                  {[
+                    { id: 'worker', Icon: Wrench, title: t('auth.signup.workerTitle'), body: t('auth.signup.workerBody') },
+                    { id: 'customer', Icon: ClipboardList, title: t('auth.signup.customerTitle'), body: t('auth.signup.customerBody') },
+                  ].map(({ id, Icon, title, body }) => {
+                    const selected = state.role === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => set('role', id)}
+                        className={`flex w-full items-center gap-4 rounded-3xl border-2 p-5 text-start transition-colors ${
+                          selected ? 'border-green-500 bg-green-50' : 'border-neutral-300 bg-white hover:bg-neutral-50'
+                        }`}
+                      >
+                        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-green-800 text-white' : 'bg-green-50 text-green-800'}`}>
+                          <Icon className="h-7 w-7" aria-hidden="true" />
+                        </span>
+                        <span className="flex-1">
+                          <span className="t-heading-sm block">{title}</span>
+                          <span className="mt-1 block text-neutral-600">{body}</span>
+                        </span>
+                        {selected && <CheckCircle2 className="h-7 w-7 shrink-0 text-green-700" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                <FieldError id="role-error">{state.errors.role}</FieldError>
+              </fieldset>
             )}
-            <Button
-              variant="primary"
-              size="md"
-              disabled={state.isLoading}
-              isLoading={state.isLoading}
-              onClick={handleNext}
-              className="flex items-center gap-2"
-            >
-              {!state.isLoading && (
-                <>
-                  {state.step === 3 ? 'Create Account' : 'Continue'}
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </Button>
-          </div>
-        )}
 
-        {/* Trust Badges */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-center mt-8 pt-8 border-t border-border">
-          <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wide text-text-secondary">
-            <CheckCircle className="w-4 h-4 text-success" />
-            SSL Secured
-          </div>
-          <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wide text-text-secondary">
-            <CheckCircle className="w-4 h-4 text-success" />
-            Verified Professionals
-          </div>
-        </div>
+            {state.step === 2 && (
+              <div>
+                {heading(t('auth.signup.detailsTitle'), t('auth.signup.detailsBody'))}
+                <div className="mt-6 space-y-5">
+                  <div>
+                    <label htmlFor="fullName" className="t-label block">{t('auth.signup.name')}</label>
+                    <input
+                      id="fullName"
+                      type="text"
+                      autoComplete="name"
+                      placeholder={t('auth.signup.namePlaceholder')}
+                      value={state.fullName}
+                      onChange={(e) => set('fullName', e.target.value)}
+                      aria-invalid={Boolean(state.errors.fullName)}
+                      aria-describedby={state.errors.fullName ? 'fullName-error' : undefined}
+                      className={`${fieldClass} mt-2 ${errorClass('fullName')}`}
+                    />
+                    <FieldError id="fullName-error">{state.errors.fullName}</FieldError>
+                  </div>
+
+                  <div>
+                    <label htmlFor="phone" className="t-label block">{t('auth.signup.phone')}</label>
+                    <p id="phone-help" className="t-body-sm mt-1 text-neutral-600">{t('auth.signup.phoneHelp')}</p>
+                    <div dir="ltr" className={`mt-2 flex h-14 overflow-hidden rounded-2xl border-2 border-neutral-300 bg-white focus-within:border-green-800 ${errorClass('phone')}`}>
+                      <span className="font-latin flex items-center border-e-2 border-neutral-300 bg-neutral-50 px-4 text-lg font-bold">+92</span>
+                      <input
+                        id="phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        placeholder="300 1234567"
+                        value={state.phone}
+                        onChange={(e) => {
+                          let digits = e.target.value.replace(/\D/g, '');
+                          if (digits.startsWith('92')) digits = digits.slice(2);
+                          if (digits.startsWith('0')) digits = digits.slice(1);
+                          set('phone', digits.slice(0, 10));
+                        }}
+                        aria-invalid={Boolean(state.errors.phone)}
+                        aria-describedby={`phone-help${state.errors.phone ? ' phone-error' : ''}`}
+                        className="font-latin min-w-0 flex-1 bg-transparent px-4 text-lg outline-none"
+                      />
+                    </div>
+                    <FieldError id="phone-error">{state.errors.phone}</FieldError>
+                  </div>
+
+                  <div>
+                    <label htmlFor="email" className="t-label block">
+                      {t('auth.signup.email')} <span className="font-normal text-neutral-600">({t('common.optional')})</span>
+                    </label>
+                    <input
+                      id="email"
+                      type="email"
+                      dir="ltr"
+                      autoComplete="email"
+                      placeholder="name@example.com"
+                      value={state.email}
+                      onChange={(e) => set('email', e.target.value.trim())}
+                      aria-invalid={Boolean(state.errors.email)}
+                      aria-describedby={state.errors.email ? 'email-error' : undefined}
+                      className={`${fieldClass} mt-2 text-start ${errorClass('email')}`}
+                    />
+                    <FieldError id="email-error">{state.errors.email}</FieldError>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {state.step === 3 && (
+              <div>
+                {heading(t('auth.signup.passwordTitle'), t('auth.signup.passwordBody'))}
+                <div className="mt-6 space-y-5">
+                  <div>
+                    <label htmlFor="password" className="t-label block">{t('auth.signup.password')}</label>
+                    <div className="relative mt-2">
+                      <input
+                        id="password"
+                        type={state.showPassword ? 'text' : 'password'}
+                        dir="ltr"
+                        autoComplete="new-password"
+                        placeholder={t('auth.signup.passwordPlaceholder')}
+                        value={state.password}
+                        onChange={(e) => set('password', e.target.value)}
+                        aria-invalid={Boolean(state.errors.password)}
+                        aria-describedby={`password-rules${state.errors.password ? ' password-error' : ''}`}
+                        className={`${fieldClass} pe-14 text-start ${errorClass('password')}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => set('showPassword', !state.showPassword)}
+                        aria-label={state.showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')}
+                        aria-pressed={state.showPassword}
+                        className="absolute inset-y-0 end-1 my-auto flex h-12 w-12 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-75"
+                      >
+                        {state.showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+                      </button>
+                    </div>
+                    <FieldError id="password-error">{state.errors.password}</FieldError>
+                    <PasswordChecklist password={state.password} />
+                  </div>
+                  <div>
+                    <label htmlFor="confirmPassword" className="t-label block">{t('auth.signup.confirm')}</label>
+                    <input
+                      id="confirmPassword"
+                      type={state.showPassword ? 'text' : 'password'}
+                      dir="ltr"
+                      autoComplete="new-password"
+                      value={state.confirmPassword}
+                      onChange={(e) => set('confirmPassword', e.target.value)}
+                      aria-invalid={Boolean(state.errors.confirmPassword)}
+                      aria-describedby={state.errors.confirmPassword ? 'confirmPassword-error' : undefined}
+                      className={`${fieldClass} mt-2 text-start ${errorClass('confirmPassword')}`}
+                    />
+                    <FieldError id="confirmPassword-error">{state.errors.confirmPassword}</FieldError>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {state.step === 4 && (
+              <div className="text-center">
+                <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-800">
+                  <ShieldCheck className="h-8 w-8" aria-hidden="true" />
+                </span>
+                {heading(t('auth.signup.verifyTitle'))}
+                <p className="mt-2 text-lg text-neutral-600">{t('auth.signup.verifyBody')}</p>
+                <p className="font-latin mt-1 text-lg font-bold text-green-800" dir="ltr">+92 {state.phone.slice(0, 3)} ••••{state.phone.slice(-3)}</p>
+                {state.errors.otp && (
+                  <p role="alert" className="mt-5 flex items-start gap-2 rounded-2xl bg-red-50 p-4 text-start font-bold text-red-800">
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> {state.errors.otp}
+                  </p>
+                )}
+                <div className="mt-6" dir="ltr">
+                  <OtpInput length={6} onComplete={verify} isError={Boolean(state.errors.otp)} />
+                </div>
+                <div className="mt-6" aria-live="polite">
+                  {state.timeLeft > 0 ? (
+                    <p className="text-neutral-600">{t('auth.signup.resendIn', { seconds: state.timeLeft })}</p>
+                  ) : (
+                    <Button variant="quiet" size="lg" icon={RotateCcw} onClick={resend}>{t('auth.signup.resend')}</Button>
+                  )}
+                </div>
+                <p className="t-body-sm mt-6 border-t border-neutral-200 pt-4 text-neutral-600">{t('auth.signup.noCode')}</p>
+              </div>
+            )}
+
+            {state.errors.general && (
+              <p role="alert" className="mt-5 flex items-start gap-2 rounded-2xl bg-red-50 p-4 font-bold text-red-800">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <AutoText text={state.errors.general} />
+              </p>
+            )}
+
+            {state.step < 4 && (
+              <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
+                {state.step > 1 && (
+                  <Button variant="secondary" icon={ArrowLeft} disabled={state.isLoading} onClick={() => dispatch({ type: 'step', step: state.step - 1 })}>
+                    {t('common.back')}
+                  </Button>
+                )}
+                <Button type="submit" full className="sm:flex-1" isLoading={state.isLoading}>
+                  {state.step === 3 ? t('auth.signup.create') : t('common.continue')}
+                </Button>
+              </div>
+            )}
+          </form>
+        </AuthCard>
+
+        {state.step < 4 && (
+          <p className="mt-6 text-center text-neutral-600">
+            {t('auth.signup.haveAccount')}{' '}
+            <Link href={`/login${state.role ? `?role=${state.role}` : ''}`} className="inline-flex min-h-11 items-center font-bold text-green-800 hover:underline">
+              {t('common.signIn')}
+            </Link>
+          </p>
+        )}
       </div>
     </AuthShell>
   );
 }
-
-// ============================================================================
-// STEP 4: VERIFY (OTP)
-// ============================================================================
-const StepVerify = ({ state, handleOtpComplete, handleResend }) => {
-  const maskedPhone = state.phone ? `+92 ${state.phone.slice(0, 3)} ****${state.phone.slice(-3)}` : 'your number';
-
-  return (
-    <div className="bg-surface rounded-2xl shadow-sm p-8 border border-border space-y-6 animate-fade-up text-center">
-      <div className="flex justify-center">
-        <div className="w-16 h-16 rounded-full bg-primary-subtle flex items-center justify-center">
-          <ShieldCheck className="w-8 h-8 text-primary" strokeWidth={1.5} />
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <h2 className="text-2xl font-bold text-text-primary">Verify Your Phone</h2>
-        <p className="text-sm text-text-secondary">We&apos;ve sent a 6-digit code to</p>
-        <p className="text-sm font-semibold text-text-brand">{maskedPhone}</p>
-      </div>
-
-      {state.errors.otp && (
-        <div className="p-4 bg-error-light border border-error rounded-lg flex items-center gap-3 text-left">
-          <AlertCircle className="w-5 h-5 text-error flex-shrink-0" />
-          <p className="text-sm text-error">{state.errors.otp}</p>
-        </div>
-      )}
-
-      <OtpInput length={6} onComplete={handleOtpComplete} isError={!!state.errors.otp} />
-
-      <div className="space-y-4 pt-2">
-        {!state.showResend ? (
-          <p className="text-sm text-text-secondary flex items-center justify-center gap-1">
-            <RotateCcw className="w-4 h-4" />
-            Resend code in {String(state.timeLeft).padStart(2, '0')}s
-          </p>
-        ) : (
-          <button
-            onClick={handleResend}
-            className="flex items-center justify-center gap-1.5 text-text-accent hover:text-accent font-semibold transition-colors w-full"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Resend Verification Code
-          </button>
-        )}
-      </div>
-
-      <p className="text-xs text-text-secondary border-t border-border pt-4">
-        Didn&apos;t receive a code? Check your SMS or contact support.
-      </p>
-    </div>
-  );
-};
-
-
-// ============================================================================
-// STEP 1: PROFILE
-// ============================================================================
-const Step1 = ({ state, handleFieldChange }) => {
-  return (
-    <div className="bg-surface rounded-2xl shadow-sm p-8 border border-border animate-fade-up">
-      <h2 className="text-2xl font-bold text-text-primary mb-2">Create Your Account</h2>
-      <p className="text-sm text-text-secondary mb-6">Start by sharing some basic information with us.</p>
-
-      <div className="space-y-4">
-        {/* Full Name */}
-        <div>
-          <label htmlFor="fullName" className="block text-sm font-medium text-text-primary mb-2">
-            Full Name
-          </label>
-          <div className="relative">
-            <User className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
-            <input
-              id="fullName"
-              type="text"
-              placeholder="Enter your full name"
-              value={state.fullName}
-              onChange={(e) => handleFieldChange('fullName', e.target.value)}
-              className={`w-full pl-10 pr-4 py-2.5 rounded-lg border transition-all ${
-                state.errors.fullName
-                  ? 'border-error bg-error-light text-error'
-                  : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
-              } outline-none text-text-primary placeholder-text-tertiary`}
-            />
-          </div>
-          {state.errors.fullName && (
-            <p className="text-sm text-error mt-1 flex items-center gap-1">
-              <AlertCircle className="w-4 h-4" />
-              {state.errors.fullName}
-            </p>
-          )}
-        </div>
-
-        {/* Phone Number */}
-        <div>
-          <label htmlFor="phone" className="block text-sm font-medium text-text-primary mb-2">
-            Phone Number (Pakistan)
-          </label>
-          <div className="flex rounded-lg border border-border overflow-hidden focus-within:border-border-focus focus-within:ring-2 focus-within:ring-border-focus">
-            <div className="px-3 py-2.5 bg-primary-subtle border-r border-border flex items-center whitespace-nowrap text-sm font-medium text-text-primary">
-              +92
-            </div>
-            <div className="relative flex items-center flex-1">
-              <Phone className="absolute left-3 w-5 h-5 text-text-tertiary pointer-events-none" />
-              <input
-                id="phone"
-                type="text"
-                placeholder="3XX XXXXXXX"
-                maxLength="10"
-                value={state.phone}
-                onChange={(e) => {
-                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10);
-                  handleFieldChange('phone', cleaned);
-                }}
-                className="w-full pl-10 pr-4 py-2.5 border-none outline-none text-text-primary placeholder-text-tertiary"
-              />
-            </div>
-          </div>
-          <p className="text-xs text-text-secondary mt-1.5">
-            We&apos;ll send a 6-digit OTP to this number for verification.
-          </p>
-          {state.errors.phone && (
-            <p className="text-sm text-error mt-1 flex items-center gap-1">
-              <AlertCircle className="w-4 h-4" />
-              {state.errors.phone}
-            </p>
-          )}
-        </div>
-
-        {/* Email Address */}
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-text-primary mb-2">
-            Email Address <span className="text-xs text-text-tertiary">(Optional)</span>
-          </label>
-          <div className="relative">
-            <Mail className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
-            <input
-              id="email"
-              type="email"
-              placeholder="email@example.com"
-              value={state.email}
-              onChange={(e) => handleFieldChange('email', e.target.value)}
-              className={`w-full pl-10 pr-4 py-2.5 rounded-lg border transition-all ${
-                state.errors.email
-                  ? 'border-error bg-error-light text-error'
-                  : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
-              } outline-none text-text-primary placeholder-text-tertiary`}
-            />
-          </div>
-          {state.errors.email && (
-            <p className="text-sm text-error mt-1 flex items-center gap-1">
-              <AlertCircle className="w-4 h-4" />
-              {state.errors.email}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// STEP 2: DETAILS
-// ============================================================================
-const Step2 = ({ state, handleFieldChange }) => {
-  const roleOptions = [
-    {
-      id: 'customer',
-      label: "I'm a Customer",
-      description: 'Post jobs and hire professionals',
-      icon: User,
-    },
-    {
-      id: 'worker',
-      label: "I'm a Professional",
-      description: 'Find jobs and grow your business',
-      icon: Phone,
-    },
-  ];
-
-  return (
-    <div className="space-y-6 animate-fade-up">
-      {roleOptions.map((option) => {
-        const Icon = option.icon;
-        const isSelected = state.role === option.id;
-
-        return (
-          <button
-            key={option.id}
-            onClick={() => handleFieldChange('role', option.id)}
-            className={`w-full p-6 rounded-2xl border-2 transition-all ${
-              isSelected
-                ? 'border-primary bg-primary-subtle shadow-md'
-                : 'border-border bg-surface hover:border-border-strong hover:shadow-sm'
-            }`}
-          >
-            <div className="flex items-start gap-4">
-              <div
-                className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                  isSelected ? 'bg-accent' : 'bg-primary-subtle'
-                }`}
-              >
-                <Icon className={`w-6 h-6 ${isSelected ? 'text-text-inverse' : 'text-text-tertiary'}`} />
-              </div>
-              <div className="text-left flex-1">
-                <h3 className="font-bold text-text-primary">{option.label}</h3>
-                <p className="text-sm text-text-secondary mt-1">{option.description}</p>
-              </div>
-              {isSelected && (
-                <CheckCircle className="w-6 h-6 text-primary flex-shrink-0" />
-              )}
-            </div>
-          </button>
-        );
-      })}
-
-      {state.errors.role && (
-        <div className="p-4 bg-error-light border border-error rounded-lg flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-error flex-shrink-0" />
-          <p className="text-sm text-error">{state.errors.role}</p>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ============================================================================
-// STEP 3: SECURITY
-// ============================================================================
-const Step3 = ({ state, handleFieldChange }) => {
-  return (
-    <div className="bg-surface rounded-2xl shadow-sm p-8 border border-border space-y-6 animate-fade-up">
-      <div>
-        <label htmlFor="password" className="block text-sm font-medium text-text-primary mb-2">
-          Create Password
-        </label>
-        <div className="relative">
-          <Lock className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
-          <input
-            id="password"
-            type={state.showPassword ? 'text' : 'password'}
-            placeholder="Enter a strong password"
-            value={state.password}
-            onChange={(e) => handleFieldChange('password', e.target.value)}
-            className={`w-full pl-10 pr-12 py-2.5 rounded-lg border transition-all ${
-              state.errors.password
-                ? 'border-error bg-error-light text-error'
-                : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
-            } outline-none`}
-          />
-          <button
-            onClick={() => handleFieldChange('showPassword', !state.showPassword)}
-            className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary"
-            type="button"
-            aria-label={state.showPassword ? 'Hide password' : 'Show password'}
-          >
-            {state.showPassword ? (
-              <EyeOff className="w-5 h-5" />
-            ) : (
-              <Eye className="w-5 h-5" />
-            )}
-          </button>
-        </div>
-        {state.errors.password && (
-          <p className="text-sm text-error mt-1 flex items-center gap-1">
-            <AlertCircle className="w-4 h-4" />
-            {state.errors.password}
-          </p>
-        )}
-
-        {/* Password Strength */}
-        <div className="mt-4">
-          <PasswordStrength password={state.password} />
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor="confirmPassword" className="block text-sm font-medium text-text-primary mb-2">
-          Confirm Password
-        </label>
-        <div className="relative">
-          <Lock className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
-          <input
-            id="confirmPassword"
-            type={state.showConfirmPassword ? 'text' : 'password'}
-            placeholder="Re-enter your password"
-            value={state.confirmPassword}
-            onChange={(e) => handleFieldChange('confirmPassword', e.target.value)}
-            className={`w-full pl-10 pr-12 py-2.5 rounded-lg border transition-all ${
-              state.errors.confirmPassword
-                ? 'border-error bg-error-light text-error'
-                : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
-            } outline-none`}
-          />
-          <button
-            onClick={() => handleFieldChange('showConfirmPassword', !state.showConfirmPassword)}
-            className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary"
-            type="button"
-            aria-label={state.showConfirmPassword ? 'Hide password' : 'Show password'}
-          >
-            {state.showConfirmPassword ? (
-              <EyeOff className="w-5 h-5" />
-            ) : (
-              <Eye className="w-5 h-5" />
-            )}
-          </button>
-        </div>
-        {state.errors.confirmPassword && (
-          <p className="text-sm text-error mt-1 flex items-center gap-1">
-            <AlertCircle className="w-4 h-4" />
-            {state.errors.confirmPassword}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// STEP 4: WORKER VERIFICATION
-// ============================================================================
-const Step4Worker = ({ state, handleFieldChange }) => {
-  const uploadCard = (label, field, errors) => {
-    const file = state[field];
-
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="w-8 h-8 rounded-full bg-gradient-ai text-white flex items-center justify-center font-bold text-sm">
-            {field === 'cnicFront' ? '1' : '2'}
-          </div>
-          <p className="text-sm font-medium text-text-primary">{label}</p>
-        </div>
-
-        <div
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition-all ${
-            errors
-              ? 'border-error bg-error-light'
-              : 'border-border bg-surface hover:border-primary hover:bg-primary-subtle'
-          }`}
-        >
-          {file?.preview ? (
-            <div className="relative inline-block">
-              <img
-                src={file.preview}
-                alt={label}
-                className="h-40 rounded-lg object-cover"
-              />
-              <button
-                onClick={() => handleFieldChange(field, null)}
-                className="absolute -top-2 -right-2 w-6 h-6 bg-error text-text-inverse rounded-full flex items-center justify-center hover:bg-error-hover"
-                type="button"
-                aria-label={`Remove ${label}`}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex justify-center">
-                <div className="w-16 h-16 rounded-full bg-primary-light flex items-center justify-center">
-                  <Upload className="w-8 h-8 text-primary" />
-                </div>
-              </div>
-              <p className="font-semibold text-text-primary">Upload {label}</p>
-              <p className="text-xs text-text-secondary">PNG, JPG up to 5MB</p>
-
-              <div className="flex gap-2 justify-center pt-2">
-                <label className="px-3 py-2 rounded-lg border border-border text-sm font-medium text-text-primary hover:bg-primary-subtle cursor-pointer inline-flex items-center gap-2">
-                  <Camera className="w-4 h-4" />
-                  Camera
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={(e) => {
-                      if (e.target.files?.[0]) {
-                        handleFieldChange(field, e.target.files[0]);
-                      }
-                    }}
-                    className="hidden"
-                  />
-                </label>
-
-                <label className="px-3 py-2 rounded-lg border border-border text-sm font-medium text-text-primary hover:bg-primary-subtle cursor-pointer inline-flex items-center gap-2">
-                  <Upload className="w-4 h-4" />
-                  File
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      if (e.target.files?.[0]) {
-                        handleFieldChange(field, e.target.files[0]);
-                      }
-                    }}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {errors && (
-          <p className="text-sm text-error flex items-center gap-1">
-            <AlertCircle className="w-4 h-4" />
-            {errors}
-          </p>
-        )}
-
-        <p className="text-xs text-text-secondary">
-          {field === 'cnicFront'
-            ? 'Ensure all text, your photo, and the CNIC number are clearly legible.'
-            : 'Make sure the barcode and address section are not covered or blurry.'}
-        </p>
-      </div>
-    );
-  };
-
-  return (
-    <div className=" flex flex-col justify-center align-center space-y-6 animate-fade-up">
-      <h2 className="text-2xl font-bold text-text-primary text-center">Identity Verification</h2>
-      <p className="text-sm text-text-secondary text-center">
-        To start working on Serviqo, we need to verify your identity. Please provide clear photos
-        of your original CNIC.
-      </p>
-
-      <div className=" gap-6 flex flex-col sm:flex-row justify-center align-center">
-        <div className="bg-surface rounded-2xl shadow-sm p-6 border border-border">
-          {uploadCard('Front Side', 'cnicFront', state.errors.cnicFront)}
-        </div>
-
-        <div className="bg-surface rounded-2xl shadow-sm p-6 border border-border">
-          {uploadCard('Back Side', 'cnicBack', state.errors.cnicBack)}
-        </div>
-      </div>
-
-      {/* Privacy & Security Notice */}
-      <div className="bg-primary-subtle border border-primary-light rounded-xl p-4 space-y-2">
-        <p className="text-sm font-semibold text-text-brand flex items-center gap-2">
-          🔒 Privacy & Data Security
-        </p>
-        <p className="text-xs text-text-secondary">
-          Your CNIC data is encrypted using 256-bit protocols. We only use this information for
-          mandatory identity verification required by local labor regulations. Images are stored in
-          a secure vault and never shared with third parties.
-        </p>
-      </div>
-
-      {/* Tips */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {['Quality Check', 'Original Documents', 'Expired CNIC'].map((tip, idx) => (
-          <div key={idx} className="border border-border rounded-lg p-3 text-sm">
-            <p className="font-semibold text-text-primary">✓ {tip}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// SUCCESS SCREEN
-// ============================================================================
-const SuccessScreen = () => {
-  return (
-    <div className="bg-surface rounded-2xl shadow-sm p-12 border border-border text-center space-y-6 animate-fade-up">
-      <div className="flex justify-center">
-        <div className="w-20 h-20 rounded-full bg-success-light flex items-center justify-center animate-scale-in">
-          <CheckCircle className="w-12 h-12 text-success" strokeWidth={1.5} />
-        </div>
-      </div>
-
-      <h2 className="text-3xl font-bold text-text-primary">Account Created!</h2>
-      <p className="text-text-secondary">
-        Welcome to Serviqo. You can now post jobs and hire professionals.
-      </p>
-
-      <Button variant="primary" size="lg" className="w-full">
-        Go to Dashboard
-      </Button>
-    </div>
-  );
-};

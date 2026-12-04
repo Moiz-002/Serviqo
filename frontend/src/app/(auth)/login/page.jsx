@@ -1,21 +1,15 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import { AlertCircle, Eye, EyeOff, MessageSquareText, UserRound, Wrench } from 'lucide-react';
 import * as api from '@/lib/api';
-import {
-  Lock,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  AlertCircle,
-  ShieldCheck,
-  UserRound,
-  Wrench,
-  Phone,
-} from 'lucide-react';
-import { AuthShell } from '@/components/auth/AuthShell';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { AuthShell, AuthCard, FieldError } from '@/components/auth/AuthShell';
+import Button from '@/components/ui/Button';
+import { fieldClass } from '@/components/ui/Chip';
+import AutoText from '@/components/i18n/AutoText';
 
 function subscribeToLocation(callback) {
   window.addEventListener('popstate', callback);
@@ -27,13 +21,8 @@ function getRequestedRole() {
   return requestedRole === 'customer' || requestedRole === 'worker' ? requestedRole : null;
 }
 
-function getServerRequestedRole() {
-  return null;
-}
-
 function getIntendedUrlForRole(role) {
-  const params = new URLSearchParams(window.location.search);
-  const intendedUrl = params.get('intendedUrl');
+  const intendedUrl = new URLSearchParams(window.location.search).get('intendedUrl');
   if (!intendedUrl || !intendedUrl.startsWith('/') || intendedUrl.startsWith('//')) return null;
   if (role === 'worker' && intendedUrl.startsWith('/jobs/')) return intendedUrl;
   if (role === 'customer' && intendedUrl.startsWith('/customer/')) return intendedUrl;
@@ -42,81 +31,66 @@ function getIntendedUrlForRole(role) {
 
 function normalizePakistanMobile(value) {
   const digits = value.replace(/\D/g, '');
-  const nationalNumber = digits.startsWith('92')
-    ? digits.slice(2)
-    : digits.startsWith('0')
-      ? digits.slice(1)
-      : digits;
+  const national = digits.startsWith('92') ? digits.slice(2) : digits.startsWith('0') ? digits.slice(1) : digits;
+  return /^3\d{9}$/.test(national) ? `+92${national}` : null;
+}
 
-  if (!/^3\d{9}$/.test(nationalNumber)) return null;
-  return `+92${nationalNumber}`;
+/** Replaces {terms}/{privacy} placeholders in a translated sentence with links. */
+function Agreement() {
+  const { t } = useLanguage();
+  const links = {
+    terms: <Link key="terms" href="/terms-of-service" className="font-bold text-green-800 hover:underline">{t('common.terms')}</Link>,
+    privacy: <Link key="privacy" href="/privacy-policy" className="font-bold text-green-800 hover:underline">{t('common.privacy')}</Link>,
+  };
+  const parts = String(t('auth.login.agree')).split(/(\{terms\}|\{privacy\})/);
+  return (
+    <p className="t-body-sm mt-6 text-center text-neutral-600">
+      {parts.map((part, i) => (part === '{terms}' ? links.terms : part === '{privacy}' ? links.privacy : <span key={i}>{part}</span>))}
+    </p>
+  );
 }
 
 export default function LoginPage() {
+  const { t } = useLanguage();
   const router = useRouter();
-  const requestedRole = useSyncExternalStore(
-    subscribeToLocation,
-    getRequestedRole,
-    getServerRequestedRole,
-  );
+  const requestedRole = useSyncExternalStore(subscribeToLocation, getRequestedRole, () => null);
   const [selectedRole, setSelectedRole] = useState(null);
   const role = selectedRole || requestedRole || 'customer';
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const validateForm = () => {
-    const newErrors = {};
-
-    if (!email.trim()) {
-      newErrors.email = 'Email or phone number is required';
-    } else {
-      const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-      const isValidPhone = Boolean(normalizePakistanMobile(email));
-      if (!isValidEmail && !isValidPhone) {
-        newErrors.email = 'Enter a valid email or Pakistan mobile number, e.g. +92 322 5223290';
-      }
-    }
-
-    if (!password) {
-      newErrors.password = 'Password is required';
-    } else if (password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
-    }
-
-    return newErrors;
+  const validate = () => {
+    const next = {};
+    const value = identifier.trim();
+    if (!value) next.identifier = t('auth.login.errors.identifierRequired');
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && !normalizePakistanMobile(value)) next.identifier = t('auth.login.errors.identifierInvalid');
+    if (!password) next.password = t('auth.login.errors.passwordRequired');
+    else if (password.length < 8) next.password = t('auth.login.errors.passwordShort');
+    return next;
   };
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-
-    const newErrors = validateForm();
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    const next = validate();
+    if (Object.keys(next).length) {
+      setErrors(next);
+      document.getElementById(next.identifier ? 'identifier' : 'password')?.focus();
       return;
     }
-
     setIsLoading(true);
     setErrors({});
-
     try {
-      const identifier = email.includes('@')
-        ? email.trim().toLowerCase()
-        : normalizePakistanMobile(email);
-      const data = await api.login({ identifier, password });
-      const role = data.user?.role;
-      const intendedUrl = getIntendedUrlForRole(role);
-      if (intendedUrl) {
-        router.replace(intendedUrl);
-      } else if (role === 'worker') {
-        router.push('/worker/dashboard');
-      } else if (role === 'admin') {
-        router.push('/admin/dashboard');
-      } else {
-        router.push('/customer/dashboard');
-      }
+      const value = identifier.trim();
+      const data = await api.login({ identifier: value.includes('@') ? value.toLowerCase() : normalizePakistanMobile(value), password });
+      const userRole = data.user?.role;
+      const intended = getIntendedUrlForRole(userRole);
+      if (intended) router.replace(intended);
+      else if (userRole === 'worker') router.push('/worker/dashboard');
+      else if (userRole === 'admin') router.push('/admin/dashboard');
+      else router.push('/customer/dashboard');
     } catch (err) {
       setIsLoading(false);
       if (err.status === 403 && err.data?.userId) {
@@ -124,206 +98,117 @@ export default function LoginPage() {
         router.push('/verify');
         return;
       }
-      setErrors({ general: err.message || 'Invalid credentials' });
+      setErrors({ general: err.status === 401 ? t('auth.login.errors.invalid') : err.message || t('auth.login.errors.invalid') });
     }
   };
 
-  const handleFieldChange = (field, value) => {
-    if (field === 'email') setEmail(value);
-    if (field === 'password') setPassword(value);
-    if (errors[field]) {
-      setErrors({ ...errors, [field]: null });
-    }
+  const change = (field, value) => {
+    if (field === 'identifier') setIdentifier(value);
+    else setPassword(value);
+    if (errors[field] || errors.general) setErrors((current) => ({ ...current, [field]: null, general: null }));
   };
+
+  const inputState = (field) => (errors[field] ? '!border-red-600 bg-red-50' : '');
 
   return (
     <AuthShell>
-      <div className="w-full max-w-md">
-        {/* Main Card */}
-        <div className="bg-surface rounded-2xl shadow-md p-9 border border-border space-y-6 animate-fade-up">
-          {/* Portal Selector */}
-          <div
-            role="group"
-            aria-label="Select account type"
-            className="grid grid-cols-2 rounded-full border border-[#d9defa] bg-[#f0f2fc] p-1"
-          >
+      <div className="w-full max-w-[520px]">
+        <AuthCard>
+          <div role="group" aria-label={t('auth.login.accountType')} className="grid grid-cols-2 gap-1 rounded-full border-2 border-neutral-300 bg-white p-1">
             {[
-              { value: 'customer', label: 'Customer', Icon: UserRound },
-              { value: 'worker', label: 'Worker', Icon: Wrench },
+              { value: 'customer', label: t('auth.roleCustomer'), Icon: UserRound },
+              { value: 'worker', label: t('auth.roleWorker'), Icon: Wrench },
             ].map(({ value, label, Icon }) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={role === value}
                 onClick={() => setSelectedRole(value)}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold uppercase tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-                  role === value
-                    ? 'bg-white text-primary shadow-sm'
-                    : 'text-text-secondary hover:text-primary'
+                className={`flex h-11 items-center justify-center gap-2 rounded-full px-3 font-bold transition-colors ${
+                  role === value ? 'bg-green-800 text-white' : 'text-text hover:bg-neutral-75'
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
+                <Icon className="h-5 w-5" aria-hidden="true" /> {label}
               </button>
             ))}
           </div>
 
-          {/* Title */}
-          <div>
-            <h2 className="text-2xl font-bold text-text-primary">Welcome Back</h2>
-            <p className="text-sm text-text-secondary mt-1">Enter your credentials to access your account</p>
-          </div>
+          <h1 className="t-heading-xl mt-7">{t('auth.login.title')}</h1>
+          <p className="mt-2 text-lg text-neutral-600">{t('auth.login.body')}</p>
 
-          {/* Form */}
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} noValidate className="mt-7 space-y-5">
             {errors.general && (
-              <div className="p-3 bg-error-light border border-error rounded-lg text-sm text-error">
-                {errors.general}
-              </div>
+              <p role="alert" className="flex items-start gap-2 rounded-2xl bg-red-50 p-4 font-bold text-red-800">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <AutoText text={errors.general} />
+              </p>
             )}
-            {/* Email or Phone */}
+
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-medium text-text-primary">
-                Email or mobile number
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-3.5 h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                <input
-                  id="email"
-                  type="text"
-                  inputMode={email.includes('@') ? 'email' : 'tel'}
-                  autoComplete="username"
-                  placeholder="+92 322 5223290 or name@example.com"
-                  value={email}
-                  onChange={(e) => handleFieldChange('email', e.target.value)}
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby={errors.email ? 'email-error' : undefined}
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-lg border transition-all ${
-                    errors.email
-                      ? 'border-error bg-error-light text-error'
-                      : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
-                  } outline-none text-text-primary placeholder-text-tertiary`}
-                />
-              </div>
-              {errors.email && (
-                <p id="email-error" className="text-sm text-error mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-4 h-4" />
-                  {errors.email}
-                </p>
-              )}
+              <label htmlFor="identifier" className="t-label block">{t('auth.login.identifier')}</label>
+              <input
+                id="identifier"
+                type="text"
+                dir="ltr"
+                inputMode={identifier.includes('@') ? 'email' : 'tel'}
+                autoComplete="username"
+                placeholder={t('auth.login.identifierPlaceholder')}
+                value={identifier}
+                onChange={(e) => change('identifier', e.target.value)}
+                aria-invalid={Boolean(errors.identifier)}
+                aria-describedby={errors.identifier ? 'identifier-error' : undefined}
+                className={`${fieldClass} font-latin mt-2 text-start ${inputState('identifier')}`}
+              />
+              <FieldError id="identifier-error">{errors.identifier}</FieldError>
             </div>
 
-            {/* Password */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="password" className="block text-sm font-medium text-text-primary">
-                  Password
-                </label>
-                <a href="/forgot-password" className="text-sm font-medium text-text-accent hover:underline">
-                  Forgot password?
-                </a>
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="password" className="t-label block">{t('auth.login.password')}</label>
+                <Link href="/forgot-password" className="inline-flex min-h-11 items-center font-bold text-green-800 hover:underline">{t('auth.login.forgot')}</Link>
               </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
+              <div className="relative mt-1">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
+                  dir="ltr"
+                  autoComplete="current-password"
+                  placeholder={t('auth.login.passwordPlaceholder')}
                   value={password}
-                  onChange={(e) => handleFieldChange('password', e.target.value)}
-                  className={`w-full pl-10 pr-12 py-2.5 rounded-lg border transition-all ${
-                    errors.password
-                      ? 'border-error bg-error-light text-error'
-                      : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
-                  } outline-none text-text-primary placeholder-text-tertiary`}
+                  onChange={(e) => change('password', e.target.value)}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  className={`${fieldClass} pe-14 text-start ${inputState('password')}`}
                 />
                 <button
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
                   type="button"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 end-1 my-auto flex h-12 w-12 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-75"
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-5 h-5" />
-                  ) : (
-                    <Eye className="w-5 h-5" />
-                  )}
+                  {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
                 </button>
               </div>
-              {errors.password && (
-                <p className="text-sm text-error mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-4 h-4" />
-                  {errors.password}
-                </p>
-              )}
+              <FieldError id="password-error">{errors.password}</FieldError>
             </div>
 
-            {/* Log In Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 rounded-full bg-primary text-primary-fg font-semibold hover:bg-primary-hover disabled:opacity-70 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 mt-6 shadow-sm hover:shadow-md cursor-pointer"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full cursor-pointer animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                <>
-                  Log In
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <Button type="submit" full isLoading={isLoading}>
+              {isLoading ? t('auth.login.submitting') : t('auth.login.submit')}
+            </Button>
           </form>
 
-          {/* Google OAuth */}
-          {/* <button className="w-full py-2.5 border border-border rounded-full hover:bg-neutral-100 cursor-pointer transition-colors flex items-center justify-center gap-2 font-semibold text-text-primary shadow-sm hover:shadow-md">     
-              <Image src="/google_logo.png" alt="Google" width={18} height={18} />
-            Continue with Google
-          </button> */}
+          <Button href="/login-otp" variant="secondary" full className="mt-3" icon={MessageSquareText}>
+            {t('auth.login.otp')}
+          </Button>
 
-          {/* Divider */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-border" />
-            <span className="text-xs text-text-tertiary uppercase tracking-wide">Or</span>
-            <div className="flex-1 h-px bg-border" />
+          <div className="mt-7 border-t border-neutral-200 pt-6 text-center">
+            <p className="text-neutral-600">{t('auth.login.noAccount')}</p>
+            <Link href={`/signup${role === 'worker' ? '?role=worker' : ''}`} className="mt-1 inline-flex min-h-11 items-center text-lg font-bold text-green-800 hover:underline">
+              {t('auth.login.create')}
+            </Link>
           </div>
-
-          {/* OTP Login */}
-          <button
-            onClick={() => router.push('/login-otp')}
-            className="w-full py-2.5 border border-border rounded-full hover:bg-neutral-100 cursor-pointer transition-colors flex items-center justify-center gap-2 font-semibold text-text-primary shadow-sm hover:shadow-md"
-          >
-            <ShieldCheck className="w-5 h-5" />
-            Login with OTP
-          </button>
-
-          {/* Sign Up Link */}
-          <div className="border-t border-border pt-4 text-center space-y-2">
-            <p className="text-sm text-text-secondary">Don&apos;t have an account yet?</p>
-            <a
-              href="/signup"
-              className="block text-text-accent font-semibold hover:underline transition-colors"
-            >
-              Create an account
-            </a>
-          </div>
-        </div>
-
-        {/* Terms */}
-        <p className="text-center mt-6 text-xs text-text-tertiary">
-          By logging in, you agree to Serviqo&apos;s{' '}
-          <a href="/terms-of-service" className="text-primary-600 hover:underline">
-            Terms of Service
-          </a>{' '}
-          and{' '}
-          <a href="/privacy-policy" className="text-primary-600 hover:underline">
-            Privacy Policy
-          </a>
-          .
-        </p>
+        </AuthCard>
+        <Agreement />
       </div>
     </AuthShell>
   );

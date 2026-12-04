@@ -1,20 +1,20 @@
-FROM node:18-alpine
+# Serviqo API (Express + Socket.IO). The Python AI service has its own image:
+# ai_service/Dockerfile.
+FROM node:22-alpine
 
-# Create app directory
+ENV NODE_ENV=production \
+    PORT=5000
 WORKDIR /usr/src/app
 
-# Install dependencies (use package-lock if present)
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-# Copy app source
-COPY . .
+COPY --chown=node:node . .
+RUN mkdir -p public/uploads auth_info_baileys && chown -R node:node public auth_info_baileys
 
-# Optional: set a default port (app uses process.env.PORT)
-ENV PORT=5000
-
-# Expose port
+USER node
 EXPOSE 5000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" >/dev/null || exit 1
 
-# Start the app
-CMD ["npm", "start"]
+CMD ["node", "app.js"]

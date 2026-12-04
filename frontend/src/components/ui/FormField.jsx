@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertCircle } from 'lucide-react';
+import AutoText from '@/components/i18n/AutoText';
 
 const FormField = ({
   label,
@@ -40,7 +41,7 @@ const FormField = ({
           aria-live="polite"
         >
           <AlertCircle className="w-3 h-3 flex-shrink-0" strokeWidth={2.5} />
-          <span>{error}</span>
+          {typeof error === 'string' ? <AutoText text={error} /> : <span>{error}</span>}
         </div>
       ) : hint ? (
         <p className="mt-1.5 text-xs text-text-tertiary">

@@ -60,7 +60,7 @@ const Input = React.forwardRef(
         {label && (
           <label className="mb-2 text-xs font-semibold text-text-primary uppercase tracking-wide">
             {label}
-            {props.required && <span className="text-error ml-1">*</span>}
+            {props.required && <span className="text-error ms-1">*</span>}
           </label>
         )}
 
@@ -91,7 +91,7 @@ const Input = React.forwardRef(
 
               ${error ? 'border-2 border-error focus:border-error focus:shadow-md focus:shadow-error/10' : ''}
 
-              ${Icon ? 'pr-12' : ''}
+              ${Icon ? 'pe-12' : ''}
 
               ${className}
             `.trim()}
@@ -100,21 +100,21 @@ const Input = React.forwardRef(
 
           {/* Right Icon (Loading, Success, Error, etc.) */}
           {Icon && (
-            <div className="absolute right-4 top-1/2 transform -translate-y-1/2 text-text-tertiary pointer-events-none">
+            <div className="absolute end-4 top-1/2 transform -translate-y-1/2 text-text-tertiary pointer-events-none">
               <Icon size={20} />
             </div>
           )}
 
           {/* Error Icon */}
           {error && !Icon && (
-            <div className="absolute right-4 top-1/2 transform -translate-y-1/2 text-error">
+            <div className="absolute end-4 top-1/2 transform -translate-y-1/2 text-error">
               <span className="text-lg">✕</span>
             </div>
           )}
 
           {/* Success Icon */}
           {!error && props.value && !Icon && (
-            <div className="absolute right-4 top-1/2 transform -translate-y-1/2 text-success">
+            <div className="absolute end-4 top-1/2 transform -translate-y-1/2 text-success">
               <span className="text-lg">✓</span>
             </div>
           )}
@@ -137,7 +137,7 @@ const Input = React.forwardRef(
 
         {/* Character Count */}
         {showCharCount && maxLength && (
-          <p className={`mt-1 text-caption text-right ${isNearLimit ? 'text-error' : 'text-text-tertiary'}`}>
+          <p className={`mt-1 text-caption text-end ${isNearLimit ? 'text-error' : 'text-text-tertiary'}`}>
             {charCount} / {maxLength} characters
           </p>
         )}

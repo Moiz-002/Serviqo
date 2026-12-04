@@ -3,6 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { getRealtimeSocket } from '@/lib/realtime';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import AutoText from '@/components/i18n/AutoText';
 
 const ToastContext = createContext(null);
 
@@ -14,6 +16,7 @@ const styles = {
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const { t } = useLanguage();
 
   const remove = useCallback((id) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
   const push = useCallback((message, type = 'info') => {
@@ -24,17 +27,17 @@ export function ToastProvider({ children }) {
 
   useEffect(() => {
     const socket = getRealtimeSocket();
-    const onBid = () => push('A new bid has arrived on your job.', 'info');
+    const onBid = () => push(t('toasts.newBid'), 'info');
     const onDecision = ({ status }) => push(
-      status === 'accepted' ? 'Your bid was accepted. You have been hired!' : 'Your bid was declined.',
+      status === 'accepted' ? t('toasts.bidAccepted') : t('toasts.bidDeclined'),
       status === 'accepted' ? 'success' : 'info',
     );
-    const onMessage = () => push('You have a new message.', 'info');
-    const onJob = ({ status }) => push(`Job status updated to ${status.replace('_', ' ')}.`, 'info');
+    const onMessage = () => push(t('toasts.newMessage'), 'info');
+    const onJob = ({ status }) => push(t('toasts.jobStatus', { status: t(`status.${status}`) }), 'info');
     const onVerification = ({ status, reason }) => push(
       status === 'approved'
-        ? 'Your worker verification was approved. You can now submit bids.'
-        : `Verification update: ${reason || 'Please update your documents.'}`,
+        ? t('toasts.verificationApproved')
+        : `${t('toasts.verificationUpdate')} ${reason || t('toasts.updateDocuments')}`,
       status === 'approved' ? 'success' : 'error',
     );
     socket.on('bid:created', onBid);
@@ -49,21 +52,22 @@ export function ToastProvider({ children }) {
       socket.off('job:status', onJob);
       socket.off('worker:verification', onVerification);
     };
-  }, [push]);
+  }, [push, t]);
 
   const value = { push };
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="fixed right-4 top-4 z-[100] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3" aria-live="polite" aria-atomic="true">
+      <div className="fixed end-4 top-4 z-[100] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3" aria-live="polite" aria-atomic="true">
         {toasts.map((toast) => {
           const config = styles[toast.type] || styles.info;
           const Icon = config.icon;
           return (
             <div key={toast.id} role="status" className={`flex items-start gap-3 rounded-2xl border p-4 shadow-xl ${config.className}`}>
               <Icon className="mt-0.5 h-5 w-5 shrink-0" />
-              <p className="flex-1 text-sm font-bold">{toast.message}</p>
-              <button type="button" onClick={() => remove(toast.id)} aria-label="Dismiss notification" className="opacity-70 hover:opacity-100">
+              {/* Messages may come from the server in English; AutoText shows them in the current language. */}
+              <AutoText as="p" className="flex-1 text-sm font-bold" text={toast.message} />
+              <button type="button" onClick={() => remove(toast.id)} aria-label={t('toasts.dismiss')} className="opacity-70 hover:opacity-100">
                 <X className="h-4 w-4" />
               </button>
             </div>

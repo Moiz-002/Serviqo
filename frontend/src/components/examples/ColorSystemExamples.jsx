@@ -13,7 +13,7 @@
 
 // Primary Button (Deep Blue - Most important actions)
 export const PrimaryButtonExample = () => (
-  <button className="bg-primary-500 hover:bg-primary-600 text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition-all">
+  <button className="bg-green-800 hover:bg-green-800 text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition-all">
     Post a Job
   </button>
 );
@@ -27,14 +27,14 @@ export const AIButtonExample = () => (
 
 // Success/Accent Button (Green)
 export const SuccessButtonExample = () => (
-  <button className="bg-accent-500 hover:bg-accent-600 text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition-all">
+  <button className="bg-green-500 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition-all">
     Confirm
   </button>
 );
 
 // Outline Button (Minimal, professional)
 export const OutlineButtonExample = () => (
-  <button className="border-2 border-primary-500 text-primary-500 hover:bg-primary-50 px-6 py-3 rounded-lg font-semibold transition-all">
+  <button className="border-2 border-green-800 text-green-800 hover:bg-green-50 px-6 py-3 rounded-lg font-semibold transition-all">
     Learn More
   </button>
 );
@@ -45,7 +45,7 @@ export const OutlineButtonExample = () => (
 
 // Standard Card (White with subtle hover)
 export const StandardCardExample = () => (
-  <div className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-lg hover:border-primary-200 transition-all cursor-pointer">
+  <div className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-lg hover:border-green-200 transition-all cursor-pointer">
     <h3 className="text-lg font-semibold text-gray-900 mb-2">Service Card</h3>
     <p className="text-gray-600">Clean, professional card design with hover effects</p>
   </div>
@@ -66,8 +66,8 @@ export const AIFeatureCardExample = () => (
 export const StatusBadgeCardExample = () => (
   <div className="bg-white border border-green-200 rounded-lg p-6">
     <div className="flex items-center gap-3 mb-3">
-      <div className="w-3 h-3 bg-accent-500 rounded-full animate-pulse"></div>
-      <span className="font-semibold text-accent-700">Active & Verified</span>
+      <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+      <span className="font-semibold text-green-700">Active & Verified</span>
     </div>
     <p className="text-gray-600 text-sm">Your professional profile is live</p>
   </div>
@@ -100,7 +100,7 @@ export const HeroSectionExample = () => (
   <section className="bg-gradient-ai rounded-lg p-12 text-white text-center">
     <h1 className="text-4xl font-bold mb-4">Find Your Perfect Match</h1>
     <p className="text-lg mb-8 opacity-90">AI-powered service matching in Pakistan</p>
-    <button className="bg-white text-primary-500 px-8 py-3 rounded-lg font-semibold hover:shadow-lg transition-all">
+    <button className="bg-white text-green-800 px-8 py-3 rounded-lg font-semibold hover:shadow-lg transition-all">
       Get Started
     </button>
   </section>
@@ -108,7 +108,7 @@ export const HeroSectionExample = () => (
 
 // Feature Callout with Indigo
 export const FeatureCalloutExample = () => (
-  <div className="bg-secondary-50 border-l-4 border-secondary-500 p-6 rounded">
+  <div className="bg-secondary-50 border-s-4 border-secondary-500 p-6 rounded">
     <h3 className="text-lg font-semibold text-secondary-900 mb-2">✨ Smart Features</h3>
     <p className="text-secondary-700">Our AI learns from your preferences to find better matches every time</p>
   </div>
@@ -116,10 +116,10 @@ export const FeatureCalloutExample = () => (
 
 // Success State Background
 export const SuccessStateExample = () => (
-  <div className="bg-accent-50 border border-accent-200 rounded-lg p-6 text-center">
+  <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
     <div className="text-4xl mb-3">✓</div>
-    <h3 className="text-lg font-semibold text-accent-900 mb-2">Success!</h3>
-    <p className="text-accent-700">Your job has been posted successfully</p>
+    <h3 className="text-lg font-semibold text-green-900 mb-2">Success!</h3>
+    <p className="text-green-700">Your job has been posted successfully</p>
   </div>
 );
 
@@ -133,7 +133,7 @@ export const InputFocusExample = () => (
     type="text"
     placeholder="Search services..."
     className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-               focus:border-primary-500 focus:ring-2 focus:ring-primary-200
+               focus:border-green-800 focus:ring-2 focus:ring-green-200
                transition-all"
   />
 );
@@ -156,9 +156,9 @@ export const InputSuccessExample = () => (
     <input
       type="text"
       value="Ahmed Ali"
-      className="w-full px-4 py-3 border-2 border-accent-500 rounded-lg text-gray-900"
+      className="w-full px-4 py-3 border-2 border-green-500 rounded-lg text-gray-900"
     />
-    <p className="mt-1 text-sm text-accent-600">✓ Verified professional</p>
+    <p className="mt-1 text-sm text-green-700">✓ Verified professional</p>
   </div>
 );
 
@@ -181,13 +181,13 @@ export const JobCardWithAIBadgeExample = () => (
       
       {/* Tags */}
       <div className="flex flex-wrap gap-2 mb-6">
-        <span className="px-3 py-1 bg-primary-50 text-primary-700 rounded-full text-xs font-semibold">Urgent</span>
+        <span className="px-3 py-1 bg-green-50 text-green-700 rounded-full text-xs font-semibold">Urgent</span>
         <span className="px-3 py-1 bg-secondary-50 text-secondary-700 rounded-full text-xs font-semibold">Plumbing</span>
-        <span className="px-3 py-1 bg-accent-50 text-accent-700 rounded-full text-xs font-semibold">Interior</span>
+        <span className="px-3 py-1 bg-green-50 text-green-700 rounded-full text-xs font-semibold">Interior</span>
       </div>
       
       {/* Action */}
-      <button className="w-full bg-primary-500 hover:bg-primary-600 text-white py-2 rounded-lg font-semibold transition-all">
+      <button className="w-full bg-green-800 hover:bg-green-800 text-white py-2 rounded-lg font-semibold transition-all">
         View Match
       </button>
     </div>
@@ -205,7 +205,7 @@ export const ProfessionalCardExample = () => (
       {/* Avatar & Name */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-primary-500 rounded-full flex items-center justify-center text-white font-bold">
+          <div className="w-12 h-12 bg-green-800 rounded-full flex items-center justify-center text-white font-bold">
             AK
           </div>
           <div>
@@ -213,7 +213,7 @@ export const ProfessionalCardExample = () => (
             <p className="text-sm text-gray-600">Electrical Expert</p>
           </div>
         </div>
-        <span className="px-3 py-1 bg-accent-100 text-accent-700 rounded-full text-xs font-semibold">✓ Verified</span>
+        <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold">✓ Verified</span>
       </div>
       
       {/* Rating */}
@@ -245,8 +245,8 @@ export const AccessibleTextExample = () => (
 // Accessible Button with Focus State
 export const AccessibleButtonExample = () => (
   <button className="
-    bg-primary-500 hover:bg-primary-600 text-white px-6 py-3 rounded-lg
-    focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2
+    bg-green-800 hover:bg-green-800 text-white px-6 py-3 rounded-lg
+    focus:outline-none focus:ring-2 focus:ring-green-800 focus:ring-offset-2
     transition-all
   ">
     Accessible Button
@@ -307,9 +307,9 @@ ACCESSIBILITY
 
 TAILWIND CLASSES
 ================
-bg-primary-500 / text-primary-500
+bg-green-800 / text-green-800
 bg-secondary-500 / text-secondary-500
-bg-accent-500 / text-accent-500
+bg-green-500 / text-green-500
 bg-gradient-ai
 bg-gradient-ai-feature
 shadow-lg-ai

@@ -6,8 +6,11 @@ import { AuthShell } from '@/components/auth/AuthShell';
 import { PasswordStrength } from '@/components/auth/PasswordStrength';
 import Link from 'next/link';
 import * as api from '@/lib/api';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 export default function ResetPasswordPage() {
+  const { t } = useLanguage();
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -26,23 +29,23 @@ export default function ResetPasswordPage() {
     const newErrors = {};
 
     if (!/^\d{6}$/.test(otp)) {
-      newErrors.otp = 'Enter the 6-digit code sent to your WhatsApp';
+      newErrors.otp = t('resetFlow.otpInvalid');
     }
 
     if (!password) {
-      newErrors.password = 'Password is required';
+      newErrors.password = t('resetFlow.passwordRequired');
     } else if (password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
+      newErrors.password = t('resetFlow.passwordShort');
     } else if (!/[A-Z]/.test(password)) {
-      newErrors.password = 'Password must contain at least one uppercase letter';
+      newErrors.password = t('resetFlow.passwordUpper');
     } else if (!/[0-9]/.test(password)) {
-      newErrors.password = 'Password must contain at least one number';
+      newErrors.password = t('resetFlow.passwordNumber');
     } else if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
-      newErrors.password = 'Password must contain at least one special character';
+      newErrors.password = t('resetFlow.passwordSymbol');
     }
 
     if (password !== confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
+      newErrors.confirmPassword = t('resetFlow.mismatch');
     }
 
     return newErrors;
@@ -60,7 +63,7 @@ export default function ResetPasswordPage() {
     setErrors({});
 
     if (!userId) {
-      setErrors({ general: 'Your reset session has expired. Request a new code.' });
+      setErrors({ general: t('resetFlow.expired') });
       setIsLoading(false);
       return;
     }
@@ -72,7 +75,7 @@ export default function ResetPasswordPage() {
       setIsLoading(false);
       setIsSuccess(true);
     } catch (err) {
-      setErrors({ general: err.message || 'Failed to reset password' });
+      setErrors({ general: err.message || t('resetFlow.resetFailed') });
       setIsLoading(false);
     }
   };
@@ -91,22 +94,20 @@ export default function ResetPasswordPage() {
           {!isSuccess ? (
             <>
               <div>
-                <h2 className="text-2xl font-bold text-text-primary">Set New Password</h2>
-                <p className="text-sm text-text-secondary mt-1">
-                  Enter the WhatsApp verification code, then choose a new password.
-                </p>
+                <h2 className="text-2xl font-bold text-text-primary">{t('resetFlow.resetTitle')}</h2>
+                <p className="text-sm text-text-secondary mt-1">{t('resetFlow.resetBody')}</p>
               </div>
 
               {errors.general && (
                 <div className="p-3 bg-error-light border border-error rounded-lg text-sm text-error">
-                  {errors.general}
+                  <AutoText text={errors.general} />
                 </div>
               )}
 
               <form onSubmit={handleReset} className="space-y-4">
                 <div className="space-y-2">
                   <label htmlFor="otp" className="block text-sm font-medium text-text-primary">
-                    WhatsApp Verification Code
+                    {t('resetFlow.code')}
                   </label>
                   <input
                     id="otp"
@@ -114,7 +115,8 @@ export default function ResetPasswordPage() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}
-                    placeholder="Enter 6-digit code"
+                    placeholder={t('resetFlow.codePlaceholder')}
+                    dir="ltr"
                     value={otp}
                     onChange={(event) => handleFieldChange('otp', event.target.value.replace(/\D/g, '').slice(0, 6))}
                     className={`w-full rounded-lg border px-4 py-2.5 tracking-[0.3em] font-mono transition-all ${
@@ -126,13 +128,13 @@ export default function ResetPasswordPage() {
                   {errors.otp && (
                     <p className="text-sm text-error flex items-center gap-1">
                       <AlertCircle className="w-4 h-4" />
-                      {errors.otp}
+                      <AutoText text={errors.otp} />
                     </p>
                   )}
                   <p className="text-xs text-text-secondary">
-                    The code expires in 10 minutes.{' '}
+                    {t('resetFlow.expires')}{' '}
                     <Link href="/forgot-password" className="font-semibold text-text-accent hover:underline">
-                      Request another code
+                      {t('resetFlow.another')}
                     </Link>
                   </p>
                 </div>
@@ -140,17 +142,17 @@ export default function ResetPasswordPage() {
                 {/* New Password */}
                 <div className="space-y-2">
                   <label htmlFor="password" className="block text-sm font-medium text-text-primary">
-                    New Password
+                    {t('resetFlow.newPassword')}
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
+                    <Lock className="absolute start-3 top-3.5 w-5 h-5 text-text-tertiary" />
                     <input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter new password"
+                      placeholder={t('resetFlow.newPasswordPlaceholder')}
                       value={password}
                       onChange={(e) => handleFieldChange('password', e.target.value)}
-                      className={`w-full pl-10 pr-12 py-2.5 rounded-lg border transition-all ${
+                      className={`w-full ps-10 pe-12 py-2.5 rounded-lg border transition-all ${
                         errors.password
                           ? 'border-error bg-error-light text-error'
                           : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
@@ -158,8 +160,9 @@ export default function ResetPasswordPage() {
                     />
                     <button
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
+                      className="absolute end-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
                       type="button"
+                      aria-label={showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')}
                     >
                       {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
@@ -167,7 +170,7 @@ export default function ResetPasswordPage() {
                   {errors.password && (
                     <p className="text-sm text-error mt-1 flex items-center gap-1">
                       <AlertCircle className="w-4 h-4" />
-                      {errors.password}
+                      <AutoText text={errors.password} />
                     </p>
                   )}
                 </div>
@@ -177,17 +180,17 @@ export default function ResetPasswordPage() {
                 {/* Confirm Password */}
                 <div className="space-y-2">
                   <label htmlFor="confirmPassword" className="block text-sm font-medium text-text-primary">
-                    Confirm New Password
+                    {t('resetFlow.confirmPassword')}
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-3.5 w-5 h-5 text-text-tertiary" />
+                    <Lock className="absolute start-3 top-3.5 w-5 h-5 text-text-tertiary" />
                     <input
                       id="confirmPassword"
                       type={showConfirmPassword ? 'text' : 'password'}
-                      placeholder="Confirm your password"
+                      placeholder={t('resetFlow.confirmPlaceholder')}
                       value={confirmPassword}
                       onChange={(e) => handleFieldChange('confirmPassword', e.target.value)}
-                      className={`w-full pl-10 pr-12 py-2.5 rounded-lg border transition-all ${
+                      className={`w-full ps-10 pe-12 py-2.5 rounded-lg border transition-all ${
                         errors.confirmPassword
                           ? 'border-error bg-error-light text-error'
                           : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'
@@ -195,8 +198,9 @@ export default function ResetPasswordPage() {
                     />
                     <button
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
+                      className="absolute end-3 top-3 text-text-tertiary hover:text-text-secondary transition-colors"
                       type="button"
+                      aria-label={showConfirmPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')}
                     >
                       {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
@@ -204,7 +208,7 @@ export default function ResetPasswordPage() {
                   {errors.confirmPassword && (
                     <p className="text-sm text-error mt-1 flex items-center gap-1">
                       <AlertCircle className="w-4 h-4" />
-                      {errors.confirmPassword}
+                      <AutoText text={errors.confirmPassword} />
                     </p>
                   )}
                 </div>
@@ -217,12 +221,12 @@ export default function ResetPasswordPage() {
                   {isLoading ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Resetting...
+                      {t('resetFlow.resetting')}
                     </>
                   ) : (
                     <>
-                      Reset Password
-                      <ArrowRight className="w-4 h-4" />
+                      {t('resetFlow.resetButton')}
+                      <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                     </>
                   )}
                 </button>
@@ -236,18 +240,16 @@ export default function ResetPasswordPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <h2 className="text-2xl font-bold text-text-primary">Password Reset Successful</h2>
-                <p className="text-sm text-text-secondary">
-                  Your password has been successfully updated. You can now log in with your new password.
-                </p>
+                <h2 className="text-2xl font-bold text-text-primary">{t('resetFlow.doneTitle')}</h2>
+                <p className="text-sm text-text-secondary">{t('resetFlow.doneBody')}</p>
               </div>
               <div className="pt-4">
                 <Link
                   href="/login"
                   className="w-full py-2.5 rounded-full bg-primary text-primary-fg font-semibold hover:bg-primary-hover transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-md cursor-pointer"
                 >
-                  Go to Login
-                  <ArrowRight className="w-4 h-4" />
+                  {t('resetFlow.goToLogin')}
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                 </Link>
               </div>
             </div>

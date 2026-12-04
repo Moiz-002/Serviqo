@@ -91,7 +91,7 @@ async function getJobBids(req, res) {
 
 async function getMyBids(req, res) {
   const bids = await Bid.find({ worker: req.user._id })
-    .populate('job', 'title status location budgetRange urgency customer totalBids')
+    .populate('job', 'title status location budgetRange urgency customer totalBids paymentStatus')
     .sort({ createdAt: -1 });
 
   return res.json({ bids });
@@ -180,13 +180,13 @@ async function acceptBid(req, res) {
     type: 'bid_accepted',
     title: 'Your bid was accepted',
     message: `Your proposal for "${bid.job.title}" was accepted.`,
-    href: `/worker/job/${bid.job._id}`,
+    href: `/jobs/${bid.job._id}`,
   });
   await Promise.all(notSelected.map((otherBid) => notifySafely(otherBid.worker, {
     type: 'bid_not_selected',
     title: 'Bid not selected',
     message: `Another proposal was selected for "${bid.job.title}".`,
-    href: `/worker/job/${bid.job._id}`,
+    href: `/jobs/${bid.job._id}`,
   })));
 
   return res.json({ message: 'Bid accepted', bid });

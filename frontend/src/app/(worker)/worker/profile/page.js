@@ -7,8 +7,13 @@ import BrandedSelect from '@/components/ui/BrandedSelect';
 import { CITIES } from '@/config/worker-constants';
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
+
+const EXPERIENCE_YEARS = ['1', '2', '3', '5', '8', '10'];
 
 export default function WorkerProfilePage() {
+  const { t, tCity } = useLanguage();
   const [formData, setFormData] = useState({
     displayName: '',
     bio: '',
@@ -43,14 +48,16 @@ export default function WorkerProfilePage() {
         avatar: u.profilePicture || '',
       });
     }).catch((error) => {
-      if (!cancelled) setLoadError(error.message || 'Unable to load your profile.');
+      if (!cancelled) setLoadError(error.message || t('customerProfile.loadFailed'));
     }).finally(() => {
       if (!cancelled) setIsLoading(false);
     });
     return () => { cancelled = true; };
+    // Runs once; t only supplies fallback error text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (isLoading) return <PageDataSkeleton label="Loading your profile" rows={4} />;
+  if (isLoading) return <PageDataSkeleton rows={4} />;
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -80,7 +87,7 @@ export default function WorkerProfilePage() {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
-      setSaveError(err.message || 'Failed to save');
+      setSaveError(err.message || t('customerProfile.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -93,23 +100,23 @@ export default function WorkerProfilePage() {
       )}
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-neutral-900">Personal Profile</h1>
-          <p className="text-neutral-500 mt-1">Manage your public information and contact details.</p>
+          <h1 className="text-2xl font-bold text-neutral-900">{t('workerProfileEdit.title')}</h1>
+          <p className="text-neutral-500 mt-1">{t('workerProfileEdit.subtitle')}</p>
         </div>
         <button 
           onClick={handleSave}
           disabled={isSaving}
-          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl font-semibold hover:bg-primary-600 disabled:bg-primary-300 transition-all shadow-md shadow-primary-500/20"
+          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl font-semibold hover:bg-green-800 disabled:bg-green-300 transition-all shadow-md shadow-green-800/20"
         >
           {isSaving ? (
             <>
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-              Saving...
+              {t('workerProfileEdit.saving')}
             </>
           ) : (
             <>
               <Save className="w-4 h-4" />
-              Save Changes
+              {t('customerProfile.save')}
             </>
           )}
         </button>
@@ -120,35 +127,36 @@ export default function WorkerProfilePage() {
           <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-white">
             <Save className="w-3 h-3" />
           </div>
-          Profile updated successfully!
+          {t('customerProfile.saved')}
         </div>
       )}
       {saveError && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm">{saveError}</div>
+        <div className="mb-6 p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm"><AutoText text={saveError} /></div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         {/* Left: Photo Upload */}
         <div className="md:col-span-1">
           <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm text-center">
-            <h3 className="text-sm font-bold text-neutral-900 mb-4">Profile Photo</h3>
+            <h3 className="text-sm font-bold text-neutral-900 mb-4">{t('customerProfile.photo')}</h3>
             <div className="relative w-32 h-32 mx-auto mb-4 group">
               <img
                 src={avatarPreview || formData.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.displayName || 'W')}&background=1E3A8A&color=fff`}
-                alt="Profile"
+                alt={t('customerProfile.photo')}
                 className="w-full h-full rounded-full object-cover border-4 border-neutral-50"
               />
               <button
                 type="button"
                 onClick={() => document.getElementById('worker-avatar-upload').click()}
-                className="absolute bottom-0 right-0 p-2 bg-primary-500 text-white rounded-full border-4 border-white hover:bg-primary-600 transition-colors shadow-lg"
+                aria-label={t('customerProfile.changePhoto')}
+                className="absolute bottom-0 end-0 p-2 bg-green-800 text-white rounded-full border-4 border-white hover:bg-green-800 transition-colors shadow-lg"
               >
                 <Camera className="w-4 h-4" />
               </button>
               <input id="worker-avatar-upload" type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
             </div>
             <p className="text-xs text-neutral-500 leading-relaxed px-4">
-              Clear, professional photos help you build trust with customers.
+              {t('workerProfileEdit.photoHint')}
             </p>
           </div>
         </div>
@@ -157,112 +165,115 @@ export default function WorkerProfilePage() {
         <div className="md:col-span-2 space-y-6">
           <div className="bg-white p-6 md:p-8 rounded-2xl border border-neutral-200 shadow-sm space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <FormField label="Full Name" htmlFor="displayName">
+              <FormField label={t('customerProfile.name')} htmlFor="displayName">
                 <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                  <User className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                   <input
                     type="text"
                     id="displayName"
                     name="displayName"
                     value={formData.displayName}
                     onChange={handleInputChange}
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all outline-none"
+                    className="w-full ps-10 pe-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-green-800 focus:ring-1 focus:ring-green-800 transition-all outline-none"
                   />
                 </div>
               </FormField>
 
-              <FormField label="Years of Experience" htmlFor="yearsExperience">
+              <FormField label={t('workerProfileEdit.experience')} htmlFor="yearsExperience">
                 <div className="relative">
-                  <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                  <Briefcase className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                   <BrandedSelect
                     id="yearsExperience"
                     name="yearsExperience"
                     value={formData.yearsExperience}
                     onChange={handleInputChange}
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all outline-none appearance-none"
+                    className="w-full ps-10 pe-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-green-800 focus:ring-1 focus:ring-green-800 transition-all outline-none appearance-none"
                   >
-                    <option value="1">1 Year</option>
-                    <option value="2">2 Years</option>
-                    <option value="3">3 Years</option>
-                    <option value="5">5 Years</option>
-                    <option value="8">8 Years</option>
-                    <option value="10">10+ Years</option>
+                    {!EXPERIENCE_YEARS.includes(formData.yearsExperience) && (
+                      <option value={formData.yearsExperience}>{t('workerProfile.years', { count: formData.yearsExperience })}</option>
+                    )}
+                    {EXPERIENCE_YEARS.map((years) => (
+                      <option key={years} value={years}>
+                        {years === '10' ? t('workerProfileEdit.yearsPlus', { count: 10 }) : t('workerProfile.years', { count: years })}
+                      </option>
+                    ))}
                   </BrandedSelect>
                 </div>
               </FormField>
             </div>
 
-            <FormField label="Professional Bio" htmlFor="bio" hint="Tell customers about your expertise and work ethic.">
+            <FormField label={t('workerProfileEdit.bio')} htmlFor="bio" hint={t('workerProfileEdit.bioHint')}>
               <textarea
                 id="bio"
                 name="bio"
                 rows={5}
                 value={formData.bio}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all outline-none resize-none"
+                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-green-800 focus:ring-1 focus:ring-green-800 transition-all outline-none resize-none"
               ></textarea>
             </FormField>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-neutral-100">
-              <FormField label="City" htmlFor="city">
+              <FormField label={t('postJob.city')} htmlFor="city">
                 <div className="relative">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                  <MapPin className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                   <BrandedSelect
                     id="city"
                     name="city"
                     value={formData.city}
                     onChange={handleInputChange}
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all outline-none appearance-none"
+                    className="w-full ps-10 pe-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-green-800 focus:ring-1 focus:ring-green-800 transition-all outline-none appearance-none"
                   >
                     {CITIES.map(city => (
-                      <option key={city} value={city}>{city}</option>
+                      <option key={city} value={city}>{tCity(city)}</option>
                     ))}
                   </BrandedSelect>
                 </div>
               </FormField>
 
-              <FormField label="Area / Neighborhood" htmlFor="area">
+              <FormField label={t('postJob.area')} htmlFor="area">
                 <input
                   type="text"
                   id="area"
                   name="area"
                   value={formData.area}
                   onChange={handleInputChange}
-                  placeholder="e.g. DHA, Gulberg"
-                  className="w-full px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all outline-none"
+                  placeholder={t('postJob.areaPlaceholder')}
+                  className="w-full px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-green-800 focus:ring-1 focus:ring-green-800 transition-all outline-none"
                 />
               </FormField>
             </div>
           </div>
 
           <div className="bg-white p-6 md:p-8 rounded-2xl border border-neutral-200 shadow-sm space-y-6">
-            <h3 className="text-lg font-bold text-neutral-900">Contact Information</h3>
+            <h3 className="text-lg font-bold text-neutral-900">{t('workerProfileEdit.contact')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <FormField label="Phone Number" htmlFor="phone">
+              <FormField label={t('customerProfile.phone')} htmlFor="phone" hint={t('customerProfile.phoneHint')}>
                 <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                  <Phone className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                   <input
                     type="tel"
                     id="phone"
                     name="phone"
                     value={formData.phone}
-                    onChange={handleInputChange}
+                    dir="ltr"
                     disabled
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-500 cursor-not-allowed outline-none"
+                    className="w-full ps-10 pe-4 py-2.5 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-500 cursor-not-allowed outline-none"
                   />
                 </div>
               </FormField>
 
-              <FormField label="Email Address" htmlFor="email">
+              <FormField label={t('customerProfile.email')} htmlFor="email">
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                  <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                   <input
                     type="email"
                     id="email"
                     name="email"
                     value={formData.email}
-                    onChange={handleInputChange}
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all outline-none"
+                    dir="ltr"
+                    disabled
+                    className="w-full ps-10 pe-4 py-2.5 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-500 cursor-not-allowed outline-none text-start"
                   />
                 </div>
               </FormField>

@@ -1,13 +1,18 @@
+'use client';
+
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 export function SkeletonBlock({ className = '' }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-neutral-200/80 ${className}`} />;
 }
 
 export function DashboardSkeleton({ cards = 4 }) {
+  const { t } = useLanguage();
   return (
-    <div role="status" aria-label="Loading dashboard" className="mx-auto w-full max-w-7xl space-y-8">
-      <span className="sr-only">Loading dashboard data…</span>
+    <div role="status" aria-label={t('common.loading')} className="mx-auto w-full max-w-7xl space-y-8">
+      <span className="sr-only">{t('common.loading')}</span>
       <div className="space-y-3">
         <SkeletonBlock className="h-8 w-56 max-w-full" />
         <SkeletonBlock className="h-4 w-80 max-w-full" />
@@ -45,25 +50,28 @@ export function DashboardSkeleton({ cards = 4 }) {
   );
 }
 
-export function PageLoading({ label = 'Loading page' }) {
+export function PageLoading({ label }) {
+  const { t } = useLanguage();
+  const text = label || t('common.loading');
   return (
-    <main role="status" aria-label={label} className="flex min-h-[60vh] items-center justify-center bg-background px-4 py-16">
+    <main role="status" aria-label={text} className="flex min-h-[60vh] items-center justify-center bg-background px-4 py-16">
       <div className="w-full max-w-sm rounded-3xl border border-border bg-white p-8 text-center shadow-lg shadow-primary/5">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-subtle">
           <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary" />
         </div>
-        <p className="mt-5 text-sm font-semibold text-text-primary">{label}…</p>
-        <p className="mt-1 text-sm text-text-secondary">Please wait while Serviqo prepares your content.</p>
-        <span className="sr-only">Loading</span>
+        <p className="mt-5 text-sm font-semibold text-text-primary">{text}</p>
+        <p className="mt-1 text-sm text-text-secondary">{t('loadingStates.wait')}</p>
       </div>
     </main>
   );
 }
 
-export function PageDataSkeleton({ label = 'Loading page data', rows = 4 }) {
+export function PageDataSkeleton({ label, rows = 4 }) {
+  const { t } = useLanguage();
+  const text = label || t('common.loading');
   return (
-    <div role="status" aria-label={label} className="mx-auto w-full max-w-7xl space-y-6 py-2">
-      <span className="sr-only">{label}…</span>
+    <div role="status" aria-label={text} className="mx-auto w-full max-w-7xl space-y-6 py-2">
+      <span className="sr-only">{text}</span>
       <div className="space-y-3">
         <SkeletonBlock className="h-8 w-64 max-w-full" />
         <SkeletonBlock className="h-4 w-96 max-w-full" />
@@ -88,14 +96,15 @@ export function PageDataSkeleton({ label = 'Loading page data', rows = 4 }) {
 }
 
 export function InlineLoadError({ message, onRetry, className = '' }) {
+  const { t } = useLanguage();
   return (
     <div role="alert" className={`rounded-2xl border border-red-200 bg-red-50 p-5 ${className}`}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
           <div>
-            <p className="font-bold text-red-900">We couldn&apos;t load the latest information</p>
-            <p className="mt-1 text-sm leading-6 text-red-800">{message}</p>
+            <p className="font-bold text-red-900">{t('loadingStates.failed')}</p>
+            {message && <AutoText as="p" className="mt-1 text-sm leading-6 text-red-800" text={message} />}
           </div>
         </div>
         {onRetry && (
@@ -105,7 +114,7 @@ export function InlineLoadError({ message, onRetry, className = '' }) {
             className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-red-300 bg-white px-4 py-2.5 text-sm font-bold text-red-800 transition-colors hover:bg-red-100 sm:self-center"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Try again
+            {t('common.retry')}
           </button>
         )}
       </div>

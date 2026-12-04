@@ -2,52 +2,41 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  ShieldCheck,
-  ChevronLeft,
-  RotateCcw,
-  Phone,
-  AlertCircle,
-} from 'lucide-react';
+import { ShieldCheck, ChevronLeft, RotateCcw, AlertCircle } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { OtpInput } from '@/components/auth/OtpInput';
+import AutoText from '@/components/i18n/AutoText';
+import { useLanguage } from '@/i18n/LanguageProvider';
 import * as api from '@/lib/api';
+
+function readMaskedPhone() {
+  if (typeof window === 'undefined') return '';
+  const phone = window.localStorage.getItem('pendingPhone') || '';
+  return phone ? `${phone.slice(0, 4)}****${phone.slice(-3)}` : '';
+}
 
 export default function VerifyPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [isLoading, setIsLoading] = useState(false);
-  const [isError, setIsError] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [timeLeft, setTimeLeft] = useState(59);
-  const [showResend, setShowResend] = useState(false);
-  const [maskedPhone, setMaskedPhone] = useState('+92 3** ****789');
+  const [maskedPhone] = useState(readMaskedPhone);
+  const showResend = timeLeft <= 0;
 
   useEffect(() => {
-    const phone = localStorage.getItem('pendingPhone');
-    if (phone) {
-      const masked = phone.slice(0, 4) + '****' + phone.slice(-3);
-      setMaskedPhone(masked);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (timeLeft <= 0) {
-      setShowResend(true);
-      return;
-    }
+    if (timeLeft <= 0) return undefined;
     const timer = setInterval(() => setTimeLeft((prev) => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [timeLeft]);
 
   const handleOtpComplete = async (otp) => {
     setIsLoading(true);
-    setIsError(false);
     setErrorMsg('');
 
     const userId = localStorage.getItem('pendingUserId');
     if (!userId) {
-      setIsError(true);
-      setErrorMsg('Session expired. Please sign up again.');
+      setErrorMsg(t('verifyPage.expired'));
       setIsLoading(false);
       return;
     }
@@ -78,7 +67,9 @@ export default function VerifyPage() {
               await api.uploadCnic(fd);
             }
           }
-        } catch {}
+        } catch {
+          // The worker can upload the CNIC again from onboarding.
+        }
         router.push('/onboarding');
       } else if (role === 'admin') {
         router.push('/admin/dashboard');
@@ -86,15 +77,13 @@ export default function VerifyPage() {
         router.push('/customer/dashboard');
       }
     } catch (err) {
-      setIsError(true);
-      setErrorMsg(err.message || 'Invalid code. Please try again.');
+      setErrorMsg(err.message || t('auth.signup.errors.code'));
       setIsLoading(false);
     }
   };
 
   const handleResend = async () => {
     setTimeLeft(59);
-    setShowResend(false);
     const userId = localStorage.getItem('pendingUserId');
     if (!userId) return;
     try {
@@ -104,7 +93,7 @@ export default function VerifyPage() {
         localStorage.setItem('devOtp', data.otp);
       }
     } catch (err) {
-      console.error('Resend OTP error:', err.message);
+      setErrorMsg(err.message || t('otpLogin.resendFailed'));
     }
   };
 
@@ -112,80 +101,70 @@ export default function VerifyPage() {
     <AuthShell>
       <div className="w-full flex items-center justify-center flex-col max-w-sm">
         <button
+          type="button"
           onClick={() => router.back()}
           className="flex gap-2 text-text-secondary hover:text-text-primary mb-6 text-sm font-medium transition-colors w-full items-start justify-start cursor-pointer"
         >
-          <ChevronLeft className="w-4 h-4" />
-          Back to Signup
+          <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+          {t('verifyPage.back')}
         </button>
 
         <div className="bg-surface rounded-2xl shadow-md p-10 border border-border space-y-6 animate-fade-up">
           <div className="flex justify-center">
             <div className="w-20 h-20 rounded-full bg-primary-subtle flex items-center justify-center">
-              <ShieldCheck className="w-10 h-10 text-primary" strokeWidth={1.5} />
+              <ShieldCheck className="w-10 h-10 text-primary" strokeWidth={1.5} aria-hidden="true" />
             </div>
           </div>
 
           <div className="text-center space-y-1">
-            <h2 className="text-2xl font-bold text-text-primary">Security Verification</h2>
-            <p className="text-sm text-text-secondary">We've sent a 6-digit verification code to</p>
-            <p className="text-sm font-semibold text-text-brand">{maskedPhone}</p>
+            <h2 className="text-2xl font-bold text-text-primary">{t('auth.signup.verifyTitle')}</h2>
+            <p className="text-sm text-text-secondary">{t('auth.signup.verifyBody')}</p>
+            {maskedPhone && <p className="font-latin text-sm font-semibold text-text-brand" dir="ltr">{maskedPhone}</p>}
           </div>
 
-          {isError && (
-            <div className="p-4 bg-error-light border border-error rounded-lg flex items-center gap-3">
-              <AlertCircle className="w-5 h-5 text-error flex-shrink-0" />
-              <p className="text-sm text-error">{errorMsg || 'Invalid code. Please try again.'}</p>
+          {errorMsg && (
+            <div role="alert" className="p-4 bg-error-light border border-error rounded-lg flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-error flex-shrink-0" aria-hidden="true" />
+              <AutoText as="p" className="text-sm text-error" text={errorMsg} />
             </div>
           )}
 
-          <OtpInput length={6} onComplete={handleOtpComplete} isError={isError} />
+          <OtpInput length={6} onComplete={handleOtpComplete} isError={Boolean(errorMsg)} />
 
-          <button
-            disabled={isLoading}
-            className="w-full py-3 rounded-full bg-primary text-primary-fg font-semibold hover:bg-primary-hover disabled:opacity-70 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-md"
-          >
-            {isLoading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Verifying...
-              </>
-            ) : (
-              'Verify & Continue'
-            )}
-          </button>
+          {isLoading && (
+            <p className="flex items-center justify-center gap-2 text-sm font-semibold text-text-secondary" role="status">
+              <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              {t('verifyPage.verifying')}
+            </p>
+          )}
 
           <div className="space-y-4 text-center">
             {!showResend ? (
               <p className="text-sm text-text-secondary flex items-center justify-center gap-1">
-                <RotateCcw className="w-4 h-4" />
-                Resend code in {String(timeLeft).padStart(2, '0')}s
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                {t('auth.signup.resendIn', { seconds: String(timeLeft).padStart(2, '0') })}
               </p>
             ) : (
-              <div className="flex gap-4 justify-center text-sm">
-                <button
-                  onClick={handleResend}
-                  className="flex items-center gap-1.5 text-text-accent hover:text-accent font-semibold transition-colors"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Resend via SMS
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleResend}
+                className="mx-auto flex items-center gap-1.5 text-sm text-text-accent hover:text-green-700 font-semibold transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                {t('auth.signup.resend')}
+              </button>
             )}
           </div>
 
           <div className="border-t border-border pt-4 text-center">
-            <p className="text-xs text-text-secondary">
-              Didn't receive a code? Check your spam folder or contact our{' '}
-              <a href="#" className="text-text-accent font-semibold hover:underline">Support Team</a>
-            </p>
+            <p className="text-xs text-text-secondary">{t('auth.signup.noCode')}</p>
           </div>
         </div>
 
         <p className="text-center mt-6 text-sm text-text-secondary">
-          Incorrect phone number?{' '}
-          <button onClick={() => router.push('/signup')} className="text-text-accent font-semibold hover:underline">
-            Change number
+          {t('verifyPage.wrongNumber')}{' '}
+          <button type="button" onClick={() => router.push('/signup')} className="text-text-accent font-semibold hover:underline">
+            {t('verifyPage.changeNumber')}
           </button>
         </p>
       </div>

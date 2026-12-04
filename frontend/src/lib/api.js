@@ -153,6 +153,30 @@ export const submitRecommendationFeedback = (jobId, body) => request(`/jobs/${jo
 export const updateJob = (id, body) => request(`/jobs/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const deleteJob = (id) => request(`/jobs/${id}`, { method: 'DELETE' });
 export const completeJob = (id) => request(`/jobs/${id}/complete`, { method: 'PATCH' });
+export const getPriceEstimate = (body) => request('/pricing/estimate', {
+  method: 'POST',
+  body: JSON.stringify(body),
+  retryTransient: true,
+});
+export const getPricingFeedback = (jobId) => request(`/pricing/jobs/${jobId}/feedback`);
+export const submitPricingFeedback = (jobId, rating) => request(`/pricing/jobs/${jobId}/feedback`, {
+  method: 'PUT',
+  body: JSON.stringify({ rating }),
+});
+export const getPricingPerformance = () => request('/pricing/performance');
+export const sendAssistantMessage = (body) => request('/assistant/message', {
+  method: 'POST',
+  body: JSON.stringify(body),
+});
+export const confirmAssistantAction = (body) => request('/assistant/confirm', {
+  method: 'POST',
+  body: JSON.stringify(body),
+});
+export const getAssistantConfig = () => request('/assistant/config');
+export const transcribeAssistantAudio = (formData) => request('/assistant/transcribe', { method: 'POST', body: formData });
+export const speakAssistantText = (body) => request('/assistant/speak', { method: 'POST', body: JSON.stringify(body) });
+export const getAssistantConversation = (conversationId) => request(`/assistant/conversations/${conversationId}`);
+export const deleteAssistantConversation = (conversationId) => request(`/assistant/conversations/${conversationId}`, { method: 'DELETE' });
 
 // Bids
 export const submitBid = (body) => request('/bids', { method: 'POST', body: JSON.stringify(body) });
@@ -189,12 +213,24 @@ export const deleteNotification = (notificationId) => request(`/notifications/${
 export const getAdminAnalytics = (params = '') => request(`/admin/analytics${params ? `?${params}` : ''}`);
 export const getAdminUsers = (params = '') => request(`/admin/users?${params}`);
 export const updateUserStatus = (userId, body) => request(`/admin/users/${userId}/status`, { method: 'PUT', body: JSON.stringify(body) });
-export const getAdminJobs = () => request('/admin/jobs');
+export const getAdminJobs = (params = '') => request(`/admin/jobs${params ? `?${params}` : ''}`);
 export const getPendingVerifications = () => request('/admin/verifications');
 export const approveVerification = (userId) => request(`/admin/verifications/${userId}/approve`, { method: 'PUT' });
 export const rejectVerification = (userId, body) => request(`/admin/verifications/${userId}/reject`, { method: 'PUT', body: JSON.stringify(body) });
-export const getAdminDisputes = () => request('/admin/disputes');
+export const getAdminDisputes = () => request('/admin/disputes?limit=200');
 export const resolveDispute = (disputeId, body) => request(`/admin/disputes/${disputeId}/resolve`, { method: 'PUT', body: JSON.stringify(body) });
+
+// Payments (Module 6, simulated: no real money moves)
+export const getCommissionRules = () => request('/payments/rules');
+export const getPaymentQuote = (jobId) => request(`/payments/jobs/${jobId}/quote`);
+export const payForJob = (jobId, body) => request(`/payments/jobs/${jobId}`, { method: 'POST', body: JSON.stringify(body) });
+export const getMyPayments = () => request('/payments/mine');
+export const getPayment = (paymentId) => request(`/payments/${paymentId}`);
+export const getAdminPayments = (params = '') => request(`/payments${params ? `?${params}` : ''}`);
+export const getHealth = () => request('/health');
+
+// Content translation for the Urdu interface (see lib/autoTranslate.js).
+export const translateTexts = (texts, target = 'ur') => request('/translate', { method: 'POST', body: JSON.stringify({ texts, target }) });
 
 const CLOUDINARY_CLOUD =
   process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||

@@ -2,6 +2,7 @@
 
 import { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 function getTextContent(children) {
   return Children.toArray(children).map((child) => {
@@ -49,6 +50,7 @@ export default function BrandedSelect({
   const selectId = id || `branded-select-${generatedId}`;
   const listboxId = `${selectId}-listbox`;
   const options = getOptions(children);
+  const { t } = useLanguage();
   const [internalValue, setInternalValue] = useState(String(defaultValue ?? ''));
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef(null);
@@ -196,10 +198,10 @@ export default function BrandedSelect({
         disabled={disabled}
         onClick={() => (isOpen ? closeListbox() : openListbox())}
         onKeyDown={handleTriggerKeyDown}
-        className={`branded-select-trigger flex w-full min-w-0 items-center justify-between gap-3 text-left focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`branded-select-trigger flex w-full min-w-0 items-center justify-between gap-3 text-start focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       >
         <span className={`min-w-0 flex-1 truncate ${selectedOption ? '' : 'text-text-tertiary'}`}>
-          {selectedOption?.label || placeholder || options[0]?.label || 'Select an option'}
+          {selectedOption?.label || placeholder || options[0]?.label || t('a11y.select')}
         </span>
         <ChevronDown
           aria-hidden="true"
@@ -213,7 +215,7 @@ export default function BrandedSelect({
           role="listbox"
           aria-labelledby={ariaLabelledBy || undefined}
           aria-label={ariaLabel || undefined}
-          className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[200] max-h-72 overflow-y-auto rounded-2xl border border-navy-100 bg-white p-2 shadow-[0_18px_45px_rgba(4,11,46,0.18)]"
+          className="absolute start-0 end-0 top-[calc(100%+0.5rem)] z-[200] max-h-72 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-2 shadow-[0_18px_45px_rgba(4,11,46,0.18)]"
         >
           {options.map((option, index) => {
             const isSelected = option.value === selectedValue;
@@ -233,13 +235,13 @@ export default function BrandedSelect({
                   option.disabled
                     ? 'cursor-not-allowed text-neutral-400'
                     : isSelected
-                      ? 'cursor-pointer bg-navy-50 text-navy-900'
-                      : 'cursor-pointer text-navy-700 hover:bg-neutral-50 focus:bg-cyan-50 focus:text-navy-900'
+                      ? 'cursor-pointer bg-neutral-50 text-neutral-900'
+                      : 'cursor-pointer text-neutral-700 hover:bg-neutral-50 focus:bg-green-50 focus:text-neutral-900'
                 }`}
               >
-                {OptionIcon && <OptionIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-cyan-700" />}
+                {OptionIcon && <OptionIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-green-700" />}
                 <span className="min-w-0 flex-1 whitespace-normal break-words">{option.label}</span>
-                {isSelected && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-cyan-700" />}
+                {isSelected && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-green-700" />}
               </div>
             );
           })}

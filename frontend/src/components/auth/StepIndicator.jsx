@@ -1,11 +1,15 @@
+'use client';
+
 import { User, Briefcase, Lock, ShieldCheck, CheckCircle } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageProvider';
 
 export const StepIndicator = ({ currentStep = 1, completedSteps = [], steps = [] }) => {
+  const { t } = useLanguage();
   const displaySteps = steps.length > 0 ? steps : [
-    { id: 1, label: 'Profile', icon: User },
-    { id: 2, label: 'Details', icon: Briefcase },
-    { id: 3, label: 'Security', icon: Lock },
-    { id: 4, label: 'Verify', icon: ShieldCheck },
+    { id: 1, label: t('steps.profile'), icon: User },
+    { id: 2, label: t('steps.details'), icon: Briefcase },
+    { id: 3, label: t('steps.security'), icon: Lock },
+    { id: 4, label: t('steps.verify'), icon: ShieldCheck },
   ];
 
   return (
@@ -32,9 +36,11 @@ export const StepIndicator = ({ currentStep = 1, completedSteps = [], steps = []
                   }`}
                   aria-current={isActive ? 'step' : undefined}
                   role="img"
-                  aria-label={`Step ${step.id}: ${step.label}. Status: ${
-                    isActive ? 'Current' : isCompleted ? 'Completed' : 'Upcoming'
-                  }`}
+                  aria-label={t('steps.aria', {
+                    n: step.id,
+                    label: step.label,
+                    status: t(isActive ? 'steps.current' : isCompleted ? 'steps.completed' : 'steps.upcoming'),
+                  })}
                 >
                   {isCompleted ? (
                     <CheckIcon className="w-5 h-5" strokeWidth={2.5} />
@@ -58,7 +64,7 @@ export const StepIndicator = ({ currentStep = 1, completedSteps = [], steps = []
                 <div
                   className={`h-1.5 w-6 sm:w-10 mx-2 sm:mx-3 rounded-full transition-all duration-300 ${
                     isCompleted || completedSteps.includes(step.id + 1)
-                      ? 'bg-navy-600 shadow-sm'
+                      ? 'bg-green-800 shadow-sm'
                       : 'bg-neutral-200'
                   }`}
                 />

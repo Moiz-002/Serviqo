@@ -10,7 +10,8 @@
     "test": "node --test test",
     "seed:demo": "node scripts/seed-synthetic.js",
     "seed:reset": "node scripts/seed-synthetic.js --reset",
-    "seed:replace": "node scripts/seed-synthetic.js --reset --data dataset/output/mongo"
+    "seed:replace": "node scripts/seed-synthetic.js --reset --data dataset/output/mongo",
+    "test:e2e": "node --test e2e"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.0-rc14",
@@ -30,6 +31,7 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^10.4.3",
     "nodemon": "^3.1.9"
   }
 }

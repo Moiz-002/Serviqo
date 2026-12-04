@@ -1,9 +1,11 @@
 import hashlib
+import hmac
 import asyncio
 import logging
 import math
 import os
 import re
+import threading
 from collections import OrderedDict
 from datetime import datetime
 from typing import Any
@@ -86,17 +88,32 @@ def sanitize_for_ai(value: str, max_length: int = 2_000) -> str:
     return text[:max_length]
 
 
+_clients: dict[str, genai.Client] = {}
+_clients_lock = threading.Lock()
+
+
 def _client() -> genai.Client:
+    """Shared Gemini client per API key.
+
+    Reusing one client keeps its HTTPS connections alive; building a new one
+    per request added 2-6 s of connection setup to every Gemini call.
+    """
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise HTTPException(status_code=503, detail="Gemini is not configured for recommendations")
-    return genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(
-            timeout=GEMINI_REQUEST_TIMEOUT_MS,
-            retry_options=types.HttpRetryOptions(attempts=1),
-        ),
-    )
+    with _clients_lock:
+        client = _clients.get(api_key)
+        if client is None:
+            client = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(
+                    timeout=GEMINI_REQUEST_TIMEOUT_MS,
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                ),
+            )
+            _clients.clear()
+            _clients[api_key] = client
+        return client
 
 
 def _upstream_status(error: Exception) -> int:
@@ -394,13 +411,13 @@ app = FastAPI(title="Serviqo Recommendation Service", version="1.0.0")
 
 def verify_backend(caller_token: str | None) -> None:
     expected_token = os.getenv("AI_SERVICE_TOKEN")
-    if expected_token and caller_token != expected_token:
+    if expected_token and not hmac.compare_digest(caller_token or "", expected_token):
         raise HTTPException(status_code=401, detail="Unauthorized service caller")
 
 
 @app.get("/healthz")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "serviqo-recommendations"}
+    return {"status": "ok", "service": "serviqo-ai", "gemini": "configured" if os.getenv("GEMINI_API_KEY") else "missing"}
 
 
 @app.post("/v1/recommendations", response_model=RecommendationResponse)
@@ -433,3 +450,20 @@ async def _recommend_with_fallback(
     except asyncio.TimeoutError:
         logger.warning("Gemini recommendation exceeded the service timeout; using keyword fallback")
         return build_keyword_recommendations(request)
+
+
+# Module 10 Pricing Advisor endpoints share this app, its Gemini client and
+# its embedding cache.
+from .pricing import router as pricing_router  # noqa: E402
+
+app.include_router(pricing_router)
+
+# Module 11 assistant endpoints (chat planning, transcription, speech).
+from .assistant import router as assistant_router  # noqa: E402
+
+app.include_router(assistant_router)
+
+# Translation of user-written and generated content for the Urdu interface.
+from .translate import router as translate_router  # noqa: E402
+
+app.include_router(translate_router)
