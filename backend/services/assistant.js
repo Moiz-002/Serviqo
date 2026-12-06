@@ -176,6 +176,7 @@ async function runAgent(context, history) {
       language: context.language,
       message: context.text,
       pagePath: context.pagePath,
+      persona: context.persona,
       userName: cleanText(context.user.name, 80).split(/\s+/)[0] || '',
       history,
       tools: finalRound ? [] : tools,
@@ -213,10 +214,10 @@ function helpReply(context) {
   return context.user.role === 'customer'
     ? localized(context.language,
       'I can find the right service, prepare or change a job request, estimate prices, show your jobs and bids, and explain how Serviqo works. I always ask you to confirm before anything is submitted.',
-      'میں درست سروس ڈھونڈنے، کام کی درخواست تیار یا تبدیل کرنے، قیمت کا اندازہ لگانے، آپ کے کام اور بولیاں دکھانے اور Serviqo سمجھانے میں مدد کر سکتا ہوں۔ کچھ بھی جمع کرانے سے پہلے میں آپ سے تصدیق لیتا ہوں۔')
+      'میں درست سروس ڈھونڈنے، کام کی درخواست تیار یا تبدیل کرنے، قیمت کا اندازہ لگانے، آپ کے کام اور بولیاں دکھانے اور Serviqo سمجھانے میں مدد کر سکتی ہوں۔ کچھ بھی جمع کرانے سے پہلے میں آپ سے تصدیق لیتی ہوں۔')
     : localized(context.language,
       'I can find open jobs by city and category, show your bids and their status, and explain how to use Serviqo.',
-      'میں شہر اور کیٹیگری کے مطابق کھلے کام تلاش کر سکتا ہوں، آپ کی بولیوں کا اسٹیٹس دکھا سکتا ہوں اور Serviqo استعمال کرنا سمجھا سکتا ہوں۔');
+      'میں شہر اور کیٹیگری کے مطابق کھلے کام تلاش کر سکتی ہوں، آپ کی بولیوں کا اسٹیٹس دکھا سکتی ہوں اور Serviqo استعمال کرنا سمجھا سکتی ہوں۔');
 }
 
 const MISSING_PROMPTS = {
@@ -285,7 +286,7 @@ async function runRules(context) {
   if (category) {
     return customer
       ? localized(language, `${category} looks like the right service. Tell me your city, area and what needs doing, and I will prepare a request.`, `${category} مناسب سروس لگتی ہے۔ اپنا شہر، علاقہ اور کام بتائیں تاکہ میں درخواست تیار کر سکوں۔`)
-      : localized(language, `I can look for open ${category} jobs. Which city?`, `میں ${category} کے کھلے کام تلاش کر سکتا ہوں۔ کون سا شہر؟`);
+      : localized(language, `I can look for open ${category} jobs. Which city?`, `میں ${category} کے کھلے کام تلاش کر سکتی ہوں۔ کون سا شہر؟`);
   }
   return helpReply(context);
 }
@@ -311,7 +312,7 @@ async function findPendingAction(conversation, user) {
   }).sort({ createdAt: -1 });
 }
 
-async function handleMessage({ user, conversationId, text, language, inputMode = 'text', pagePath = '' }) {
+async function handleMessage({ user, conversationId, text, language, inputMode = 'text', pagePath = '', persona = 'female' }) {
   const message = cleanText(text, MAX_MESSAGE_LENGTH);
   if (!message) throw new AssistantError(400, 'Message text is required');
   const conversation = await getConversation(conversationId, user);
@@ -342,6 +343,7 @@ async function handleMessage({ user, conversationId, text, language, inputMode =
     language: selectedLanguage,
     text: message,
     pagePath: cleanText(pagePath, 200),
+    persona: persona === 'male' ? 'male' : 'female',
     data: {},
     toolsUsed: [],
     timings: [],

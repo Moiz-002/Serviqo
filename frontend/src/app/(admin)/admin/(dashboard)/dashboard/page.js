@@ -86,6 +86,7 @@ export default function AdminDashboardPage() {
           completedJobs: s.jobs?.completed ?? 0,
           pendingVerifications: s.pendingVerifications ?? 0,
           openDisputes: s.openDisputes ?? 0,
+          pendingPayouts: s.pendingPayouts ?? 0,
           trendDays: trend.length,
           newUsers: trend.reduce((sum, d) => sum + (d.users || 0), 0),
           newJobs: trend.reduce((sum, d) => sum + (d.jobs || 0), 0),
@@ -251,6 +252,18 @@ export default function AdminDashboardPage() {
             </p>
             <Link href="/admin/verification" className="block w-full py-3 bg-white text-neutral-900 font-bold rounded-full hover:bg-neutral-50 transition-colors text-center">
               Review Now
+            </Link>
+          </div>
+
+          <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm">
+            <h2 className="text-lg font-bold mb-2 text-neutral-900">Withdrawals to send</h2>
+            <p className="text-neutral-600 text-sm mb-6">
+              {analytics
+                ? `${fmt(a.pendingPayouts)} worker withdrawal${a.pendingPayouts === 1 ? '' : 's'} waiting. Send from the company bank account within 24 hours, then mark as sent.`
+                : 'Withdrawal queue unavailable.'}
+            </p>
+            <Link href="/admin/payments#withdrawals" className="block w-full py-3 bg-green-800 text-white font-bold rounded-full hover:bg-green-900 transition-colors text-center">
+              Process withdrawals
             </Link>
           </div>
         </div>

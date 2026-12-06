@@ -1,12 +1,10 @@
-// Module 6: commission rules and the simulated payment gateway.
+// Module 6: commission rules and payment references.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { calculateCommission, getCommissionRules, DEFAULT_RULES } = require('../services/commission');
-const { processSimulatedPayment, passesLuhn, generateReference } = require('../services/paymentGateway');
+const { generateReference } = require('../services/paymentGateway');
 
-const FUTURE = '12/40';
-const card = (cardNumber, extra = {}) => ({ cardNumber, expiry: FUTURE, cvc: '123', cardholderName: 'Ayesha Khan', ...extra });
 
 test('commission uses the tier that matches the amount', () => {
   assert.deepEqual(
@@ -58,54 +56,6 @@ test('COMMISSION_RULES overrides defaults and invalid config falls back', (t) =>
   process.env.COMMISSION_RULES = '{not json';
   assert.equal(getCommissionRules(), DEFAULT_RULES);
   assert.equal(warn.mock.callCount(), 2);
-});
-
-test('Luhn check accepts real test numbers and rejects typos', () => {
-  assert.equal(passesLuhn('4242424242424242'), true);
-  assert.equal(passesLuhn('4000000000000002'), true);
-  assert.equal(passesLuhn('4242424242424241'), false);
-});
-
-test('gateway approves a valid card and stores only a masked label', () => {
-  const result = processSimulatedPayment('card', card('4242 4242 4242 4242'));
-  assert.equal(result.approved, true);
-  assert.equal(result.instrumentLabel, 'Visa •••• 4242');
-  assert.equal(JSON.stringify(result).includes('4242424242424242'), false);
-});
-
-test('gateway declines the documented test cards', () => {
-  const declined = processSimulatedPayment('card', card('4000000000000002'));
-  assert.equal(declined.approved, false);
-  assert.match(declined.failureReason, /declined/i);
-  const insufficient = processSimulatedPayment('card', card('4000000000009995'));
-  assert.equal(insufficient.approved, false);
-  assert.match(insufficient.failureReason, /insufficient/i);
-});
-
-test('gateway validates card fields', () => {
-  assert.match(processSimulatedPayment('card', card('4242424242424241')).error, /card number/);
-  assert.match(processSimulatedPayment('card', card('4242424242424242', { expiry: '13/30' })).error, /MM\/YY/);
-  assert.match(processSimulatedPayment('card', card('4242424242424242', { expiry: '01/20' })).error, /expired/);
-  assert.match(processSimulatedPayment('card', card('4242424242424242', { cvc: '1' })).error, /security code/);
-  assert.match(processSimulatedPayment('card', card('4242424242424242', { cardholderName: ' ' })).error, /name/);
-  assert.match(processSimulatedPayment('bitcoin', {}).error, /payment method/);
-});
-
-test('card expiring this month is still accepted', () => {
-  const now = new Date(2026, 11, 15);
-  const result = processSimulatedPayment('card', card('4242424242424242', { expiry: '12/26' }), now);
-  assert.equal(result.approved, true);
-});
-
-test('mobile wallets accept local and international formats', () => {
-  const local = processSimulatedPayment('jazzcash', { walletNumber: '0300-1234567' });
-  assert.equal(local.approved, true);
-  assert.equal(local.instrumentLabel, 'JazzCash •••• 4567');
-  const intl = processSimulatedPayment('easypaisa', { walletNumber: '+923451234567' });
-  assert.equal(intl.approved, true);
-  assert.equal(intl.instrumentLabel, 'EasyPaisa •••• 4567');
-  assert.match(processSimulatedPayment('easypaisa', { walletNumber: '12345' }).error, /wallet number/);
-  assert.equal(processSimulatedPayment('jazzcash', { walletNumber: '03001230000' }).approved, false);
 });
 
 test('references are unique and prefixed', () => {

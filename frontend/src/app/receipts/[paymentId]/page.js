@@ -9,7 +9,7 @@ import { ArrowLeft, Printer, CheckCircle2, XCircle } from 'lucide-react';
 import * as api from '@/lib/api';
 import Button from '@/components/ui/Button';
 import Logo from '@/components/brand/Logo';
-import { DemoBadge } from '@/components/payments/PaymentPanel';
+import { DemoBadge, SafepayBadge } from '@/components/payments/PaymentPanel';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import AutoText from '@/components/i18n/AutoText';
 
@@ -64,19 +64,21 @@ export default function ReceiptPage({ params }) {
         </div>
 
         <article className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8 print:border-0 print:shadow-none">
-          {/* Watermark makes it obvious, even on paper, that this is not a real payment. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="-rotate-[24deg] whitespace-nowrap text-4xl font-black uppercase tracking-widest text-neutral-900/[0.05] sm:text-5xl">
-              {t('payments.watermark')}
-            </span>
-          </div>
+          {/* Sandbox and old demo receipts carry a watermark so they never pass as real. */}
+          {payment.isSimulated && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span className="-rotate-[24deg] whitespace-nowrap text-4xl font-black uppercase tracking-widest text-neutral-900/[0.05] sm:text-5xl">
+                {payment.environment === 'demo' ? t('payments.watermark') : t('payments.watermarkSandbox')}
+              </span>
+            </div>
+          )}
 
           <header className="relative flex items-start justify-between gap-4 border-b border-neutral-200 pb-5">
             <div>
               <Logo href={null} className="h-8" />
               <h1 className="mt-4 text-2xl font-black text-neutral-900">{t('payments.receiptTitle')}</h1>
             </div>
-            <DemoBadge />
+            {payment.environment === 'demo' ? <DemoBadge /> : <SafepayBadge environment={payment.environment} />}
           </header>
 
           <div className={`relative mt-5 flex items-center gap-3 rounded-2xl p-4 ${succeeded ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-800'}`}>
@@ -84,7 +86,11 @@ export default function ReceiptPage({ params }) {
             <div>
               <p className="text-2xl font-black font-latin">{formatMoney(payment.amount)}</p>
               <p className="text-sm font-semibold">
-                {succeeded ? t('payments.statusSucceeded') : <>{t('payments.statusFailed')}: <AutoText text={payment.failureReason || ''} /></>}
+                {succeeded
+                  ? t('payments.statusSucceeded')
+                  : payment.status === 'pending'
+                    ? t('payments.statusPending')
+                    : <>{t('payments.statusFailed')}: <AutoText text={payment.failureReason || ''} /></>}
               </p>
             </div>
           </div>
@@ -97,6 +103,7 @@ export default function ReceiptPage({ params }) {
             <Row label={t('payments.customer')}>{payment.customer?.name || '—'}</Row>
             <Row label={t('payments.worker')}>{payment.worker?.name || '—'}</Row>
             <Row label={t('payments.paidWith')} latin>{payment.instrumentLabel}</Row>
+            {payment.gatewayTracker && <Row label={t('payments.gatewayTxn')} latin>{payment.gatewayTracker}</Row>}
           </dl>
 
           <dl className="relative mt-5 space-y-1 rounded-2xl bg-neutral-50 p-4 text-sm">
@@ -106,7 +113,9 @@ export default function ReceiptPage({ params }) {
           </dl>
 
           <p className="relative mt-6 border-t border-dashed border-neutral-300 pt-4 text-center text-xs font-semibold text-neutral-500">
-            {t('payments.receiptFooter')}
+            {payment.environment === 'demo'
+              ? t('payments.receiptFooter')
+              : payment.isSimulated ? t('payments.sandboxFooter') : t('payments.safepayFooter')}
           </p>
         </article>
       </div>

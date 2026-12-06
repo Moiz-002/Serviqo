@@ -4,7 +4,7 @@ const multer = require('multer');
 const { getConversations, getOrCreateConversation, getMessages, sendMessage } = require('../controllers/message');
 const { checkAuth } = require('../middlewares/auth');
 const Conversation = require('../models/Conversation');
-const { uploadChatImage } = require('../middlewares/upload');
+const { uploadChatMedia } = require('../middlewares/upload');
 
 const router = express.Router();
 
@@ -23,8 +23,8 @@ async function loadConversationForMessage(req, res, next) {
   return next();
 }
 
-function handleChatImageUpload(req, res, next) {
-  uploadChatImage.single('image')(req, res, (error) => {
+function handleChatMediaUpload(req, res, next) {
+  uploadChatMedia.fields([{ name: 'image', maxCount: 1 }, { name: 'audio', maxCount: 1 }])(req, res, (error) => {
     if (!error) return next();
     if (error instanceof multer.MulterError || error.status === 400) {
       return res.status(400).json({ error: error.message });
@@ -36,6 +36,6 @@ function handleChatImageUpload(req, res, next) {
 router.get('/conversations', getConversations);
 router.post('/conversations', getOrCreateConversation);
 router.get('/conversations/:conversationId', getMessages);
-router.post('/conversations/:conversationId', loadConversationForMessage, handleChatImageUpload, sendMessage);
+router.post('/conversations/:conversationId', loadConversationForMessage, handleChatMediaUpload, sendMessage);
 
 module.exports = router;

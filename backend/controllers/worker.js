@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Job = require('../models/Job');
 const Bid = require('../models/Bid');
 const Review = require('../models/Review');
+const { notifyAdmins } = require('../services/realtime');
 
 async function searchWorkers(req, res) {
   const { category, city, q, page = 1, limit = 10 } = req.query;
@@ -212,6 +213,17 @@ async function uploadCnic(req, res) {
   Object.assign(user, updates, { cnicVerified: false });
   user.cnicRejectionReason = undefined;
   await user.save();
+
+  // Once a front document is on file the submission is ready for review, so
+  // let administrators know there is a pending worker verification.
+  if (user.cnicFront) {
+    await notifyAdmins({
+      type: 'worker_verification_submitted',
+      title: 'Worker verification submitted',
+      message: `${user.name} submitted identity documents for verification.`,
+      href: '/admin/verification',
+    });
+  }
 
   return res.json({ message: 'CNIC uploaded successfully', user: {
     cnicFront: user.cnicFront,

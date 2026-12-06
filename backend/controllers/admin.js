@@ -3,7 +3,7 @@ const User = require('../models/User');
 const Job = require('../models/Job');
 const Dispute = require('../models/Dispute');
 const Review = require('../models/Review');
-const { emitToUser, createNotification } = require('../services/realtime');
+const { emitToUser, createNotification, notifyAdmins } = require('../services/realtime');
 
 function parseAnalyticsDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -112,6 +112,7 @@ async function getAnalytics(req, res) {
     jobs: { total: totalJobs, active: activeJobs, completed: completedJobs },
     pendingVerifications,
     openDisputes,
+    pendingPayouts: await require('./payout').pendingPayoutCount(),
     dateRange: startDate && endDate ? { startDate, endDate } : null,
     trend: dates.map((date) => ({
       date,
@@ -235,7 +236,11 @@ async function getPendingVerifications(req, res) {
 }
 
 async function approveVerification(req, res) {
-  const user = await User.findByIdAndUpdate(
+  // Use findOneAndUpdate (not findByIdAndUpdate) so the `role: 'worker'` guard
+  // is actually part of the filter. findByIdAndUpdate treats its first argument
+  // as an id, silently dropping the role condition and letting an admin verify
+  // a non-worker account.
+  const user = await User.findOneAndUpdate(
     { _id: req.params.userId, role: 'worker' },
     { cnicVerified: true, $unset: { cnicRejectionReason: 1 } },
     { new: true, select: '-password -otp -otpExpiry' }
@@ -256,7 +261,9 @@ async function approveVerification(req, res) {
 async function rejectVerification(req, res) {
   const reason = String(req.body.reason || '').trim();
   if (!reason) return res.status(400).json({ error: 'A rejection reason is required' });
-  const user = await User.findByIdAndUpdate(
+  // findOneAndUpdate keeps the `role: 'worker'` guard in the filter — see
+  // approveVerification for why findByIdAndUpdate would ignore it.
+  const user = await User.findOneAndUpdate(
     { _id: req.params.userId, role: 'worker' },
     { cnicVerified: false, cnicRejectionReason: reason },
     { new: true, select: '-password -otp -otpExpiry' }
@@ -379,6 +386,14 @@ async function createDispute(req, res) {
     message: `A dispute was raised on "${job.title}": ${cleanReason}. An administrator will review it.`,
     href: isCustomer ? '/worker/dashboard' : `/customer/job/${job._id}`,
   }).catch(() => null);
+
+  // Administrators resolve disputes (Module 8, FE-4), so flag every new one for review.
+  await notifyAdmins({
+    type: 'dispute_raised',
+    title: 'New dispute to review',
+    message: `A dispute was raised on "${job.title}": ${cleanReason}.`,
+    href: '/admin/disputes',
+  });
 
   return res.status(201).json({ message: 'Dispute raised successfully', dispute });
 }

@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Globe,
   HelpCircle,
-  Bell,
   User,
   LogOut,
   ChevronDown,
@@ -14,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import { ADMIN_NAV_ITEMS } from '@/config/admin-constants';
+import NotificationCenter from '@/components/ui/NotificationCenter';
 import * as api from '@/lib/api';
 
 export default function AdminDashboardLayout({ children }) {
@@ -175,11 +175,8 @@ export default function AdminDashboardLayout({ children }) {
 
           {/* Right Links */}
           <div className="flex items-center gap-2 sm:gap-6">
-            <button className="p-2 text-neutral-500 hover:text-neutral-600 transition-colors relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 end-1.5 w-2 h-2 bg-error rounded-full"></span>
-            </button>
-            
+            <NotificationCenter role="admin" />
+
             <div className="h-8 w-px bg-neutral-200 hidden xs:block"></div>
 
             <div className="flex items-center gap-3 ps-2 group cursor-pointer" onClick={() => router.push('/admin/dashboard')}>

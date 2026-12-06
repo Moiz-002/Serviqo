@@ -41,6 +41,34 @@ const uploadChatImage = multer({
   },
 });
 
+const IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+const AUDIO_MIME = [
+  'audio/mpeg', 'audio/mp3', 'audio/aac', 'audio/mp4', 'audio/m4a', 'audio/x-m4a',
+  'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm', 'audio/3gpp',
+];
+
+// Chat attachments: image or voice note. Cloudinary stores audio under the
+// "video" resource type. Fields are routed by name so one middleware handles both.
+const chatMediaStorage = new CloudinaryStorage({
+  cloudinary,
+  params: (_req, file) => (file.fieldname === 'audio'
+    ? { folder: 'serviqo/chat_audio', resource_type: 'video', allowed_formats: ['m4a', 'mp3', 'mp4', 'aac', 'wav', 'ogg', 'webm', '3gp'] }
+    : { folder: 'serviqo/chat', resource_type: 'image', allowed_formats: ['jpg', 'png', 'jpeg', 'webp'], upload_preset: 'serviqo_preset' }),
+});
+const uploadChatMedia = multer({
+  storage: chatMediaStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const ok = file.fieldname === 'audio' ? AUDIO_MIME.includes(file.mimetype) : IMAGE_MIME.includes(file.mimetype);
+    if (!ok) {
+      const error = new Error(file.fieldname === 'audio' ? 'Unsupported audio format' : 'Only PNG, JPEG, and WebP images are supported');
+      error.status = 400;
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
+
 /**
  * Deletes an image from Cloudinary given its URL.
  * @param {string} imageUrl - The full secure_url from Cloudinary.
@@ -99,5 +127,6 @@ module.exports = {
   uploadPortfolio, 
   uploadJobImages,
   uploadChatImage,
-  deleteFromCloudinary 
+  uploadChatMedia,
+  deleteFromCloudinary
 };

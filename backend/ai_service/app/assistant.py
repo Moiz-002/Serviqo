@@ -49,6 +49,7 @@ AUDIO_TYPE_ALIASES = {
 
 Language = Literal["en", "ur"]
 Role = Literal["customer", "worker"]
+Persona = Literal["female", "male"]
 
 
 def _core() -> Any:
@@ -65,8 +66,14 @@ def tts_model() -> str:
     return os.getenv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
 
 
-def tts_voice() -> str:
-    return os.getenv("GEMINI_TTS_VOICE", "Kore")
+# Distinct, natural Gemini prebuilt voices per persona. "Kore" is a clear female
+# voice; "Charon" is a warm male voice. Both are overridable. The legacy
+# GEMINI_TTS_VOICE only applies to the female persona (the historical default)
+# so adding a male voice never disturbs existing female-voice deployments.
+def tts_voice(persona: str = "female") -> str:
+    if persona == "male":
+        return os.getenv("GEMINI_TTS_VOICE_MALE", "Charon")
+    return os.getenv("GEMINI_TTS_VOICE_FEMALE") or os.getenv("GEMINI_TTS_VOICE", "Kore")
 
 
 # Measured on gemini-3.5-flash-lite: default thinking took 5-24 s per call with
@@ -103,6 +110,7 @@ class PlanRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2_000)
     pagePath: str = Field(default="", max_length=200)
     userName: str = Field(default="", max_length=80)
+    persona: Persona = "female"
     history: list[HistoryItem] = Field(default_factory=list, max_length=12)
     tools: list[ToolSpec] = Field(default_factory=list, max_length=MAX_TOOLS)
     toolResults: list[ToolResult] = Field(default_factory=list, max_length=8)
@@ -177,6 +185,20 @@ def _language_name(language: str) -> str:
 def build_plan_prompt(request: PlanRequest) -> str:
     sanitize = _core().sanitize_for_ai
     lines = [SYSTEM_RULES.format(language_name=_language_name(request.language), role=request.role)]
+    # Urdu verbs are gendered in the first person. Tell the model which persona
+    # it is speaking as so a female assistant says "کر سکتی ہوں" (not the
+    # masculine "کر سکتا ہوں"), and a male assistant uses masculine forms.
+    if request.language == "ur":
+        if request.persona == "male":
+            lines.append(
+                "PERSONA: You are Serviqo's male assistant. In Urdu speak in the first person as a man and "
+                "always use masculine verb forms (کرتا ہوں، کر سکتا ہوں، کروں گا), never feminine ones."
+            )
+        else:
+            lines.append(
+                "PERSONA: You are Serviqo's female assistant. In Urdu speak in the first person as a woman and "
+                "always use feminine verb forms (کرتی ہوں، کر سکتی ہوں، کروں گی), never the masculine کرتا ہوں."
+            )
     lines.append(f"CATEGORIES: {', '.join(request.categories[:30]) or 'none'}")
     lines.append(f"CITIES (common, others allowed): {', '.join(request.cities[:40]) or 'any'}")
     lines.append(f"CURRENT PAGE: {request.pagePath[:200] or 'unknown'}")
@@ -323,6 +345,7 @@ def build_transcript(request: TranscribeRequest, client: Any = None) -> Transcri
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1_500)
     language: Language = "en"
+    voice: Persona = "female"
 
 
 class SpeakResponse(BaseModel):
@@ -361,7 +384,7 @@ def build_speech(request: SpeakRequest, client: Any = None) -> SpeakResponse:
                 response_modalities=["AUDIO"],
                 speech_config=types.SpeechConfig(
                     voice_config=types.VoiceConfig(
-                        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=tts_voice()),
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=tts_voice(request.voice)),
                     ),
                 ),
             ),

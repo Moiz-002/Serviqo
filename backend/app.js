@@ -21,6 +21,7 @@ const notificationRouter = require('./routes/notification');
 const pricingRouter = require('./routes/pricing');
 const assistantRouter = require('./routes/assistant');
 const paymentRouter = require('./routes/payment');
+const payoutRouter = require('./routes/payout');
 const translateRouter = require('./routes/translate');
 const { rateLimit } = require('./middlewares/rateLimit');
 const { startWhatsAppOtp, getWhatsAppStatus } = require('./services/whatsapp');
@@ -77,7 +78,13 @@ app.use(cors({
 
 // The assistant transcription route accepts base64 audio and parses its own
 // (larger) JSON body; everything else keeps a small limit.
-const jsonParser = express.json({ limit: process.env.JSON_BODY_LIMIT || '1mb' });
+const jsonParser = express.json({
+  limit: process.env.JSON_BODY_LIMIT || '1mb',
+  // Safepay signs the exact webhook bytes, so keep them for that route only.
+  verify: (req, res, buf) => {
+    if (req.originalUrl.startsWith('/api/payments/safepay/webhook')) req.rawBody = Buffer.from(buf);
+  },
+});
 app.use((req, res, next) => (req.path === '/api/assistant/transcribe' ? next() : jsonParser(req, res, next)));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(cookieParser());
@@ -131,6 +138,7 @@ app.use('/api/notifications', notificationRouter);
 app.use('/api/pricing', pricingRouter);
 app.use('/api/assistant', assistantRouter);
 app.use('/api/payments', paymentRouter);
+app.use('/api/payouts', payoutRouter);
 app.use('/api/translate', translateRouter);
 
 app.use('/api', (req, res) => {

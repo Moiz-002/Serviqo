@@ -99,6 +99,7 @@ test('admin analytics filters counts and activity by the requested UTC date rang
   const originalUserCount = User.countDocuments;
   const originalJobCount = Job.countDocuments;
   const originalDisputeCount = require('../models/Dispute').countDocuments;
+  const originalPayoutCount = require('../models/Payout').countDocuments;
   const originalUserAggregate = User.aggregate;
   const originalJobAggregate = Job.aggregate;
   const userFilters = [];
@@ -110,6 +111,7 @@ test('admin analytics filters counts and activity by the requested UTC date rang
     Job.countDocuments = async (filter) => { jobFilters.push(filter); return 4; };
     const Dispute = require('../models/Dispute');
     Dispute.countDocuments = async (filter) => { disputeFilters.push(filter); return 2; };
+    require('../models/Payout').countDocuments = async () => 1;
     User.aggregate = async () => [
       { _id: { date: '2026-10-01', role: 'customer' }, count: 2 },
     ];
@@ -140,6 +142,7 @@ test('admin analytics filters counts and activity by the requested UTC date rang
     User.countDocuments = originalUserCount;
     Job.countDocuments = originalJobCount;
     require('../models/Dispute').countDocuments = originalDisputeCount;
+    require('../models/Payout').countDocuments = originalPayoutCount;
     User.aggregate = originalUserAggregate;
     Job.aggregate = originalJobAggregate;
   }

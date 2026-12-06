@@ -127,12 +127,26 @@ async function getMessages(req, res) {
   return res.json({ messages });
 }
 
+function parseLocation(body) {
+  const lat = Number(body.lat ?? body.latitude);
+  const lng = Number(body.lng ?? body.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  const label = typeof body.locationLabel === 'string' ? body.locationLabel.trim().slice(0, 200) : '';
+  return { lat, lng, ...(label && { label }) };
+}
+
 async function sendMessage(req, res) {
   const rawText = typeof req.body.text === 'string' ? req.body.text : req.body.content;
   const text = typeof rawText === 'string' ? rawText.trim() : '';
-  const imageUrl = req.file?.path;
-  if (!text && !imageUrl) {
-    return res.status(400).json({ error: 'Message text is required' });
+  // .fields() gives req.files as { image: [file], audio: [file] }.
+  const files = req.files || {};
+  const imageUrl = req.file?.path || files.image?.[0]?.path;
+  const audioUrl = files.audio?.[0]?.path;
+  const audioDuration = Number(req.body.audioDuration) || undefined;
+  const location = parseLocation(req.body || {});
+  if (!text && !imageUrl && !audioUrl && !location) {
+    return res.status(400).json({ error: 'A message, photo, voice note or location is required' });
   }
 
   const conversation = req.conversation || await Conversation.findOne({
@@ -147,9 +161,12 @@ async function sendMessage(req, res) {
     sender: req.user._id,
     text,
     ...(imageUrl && { imageUrl }),
+    ...(audioUrl && { audioUrl, audioDuration }),
+    ...(location && { location }),
   });
 
-  conversation.lastMessage = text || 'Image attachment';
+  conversation.lastMessage = text
+    || (imageUrl ? '📷 Photo' : audioUrl ? '🎤 Voice message' : location ? '📍 Location' : '');
   conversation.lastMessageAt = new Date();
   await conversation.save();
 
@@ -167,7 +184,7 @@ async function sendMessage(req, res) {
     .filter((participant) => String(participant) !== String(req.user._id));
   pushSafely(recipients, {
     title: req.user.name || 'New message',
-    body: text.slice(0, 140),
+    body: (text || conversation.lastMessage || 'New message').slice(0, 140),
     data: {
       type: 'message',
       conversationId: String(conversation._id),

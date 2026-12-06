@@ -223,10 +223,16 @@ export const resolveDispute = (disputeId, body) => request(`/admin/disputes/${di
 // Payments (Module 6, simulated: no real money moves)
 export const getCommissionRules = () => request('/payments/rules');
 export const getPaymentQuote = (jobId) => request(`/payments/jobs/${jobId}/quote`);
+// Charges the accepted bid on a simulated gateway; returns the receipt.
 export const payForJob = (jobId, body) => request(`/payments/jobs/${jobId}`, { method: 'POST', body: JSON.stringify(body) });
 export const getMyPayments = () => request('/payments/mine');
 export const getPayment = (paymentId) => request(`/payments/${paymentId}`);
 export const getAdminPayments = (params = '') => request(`/payments${params ? `?${params}` : ''}`);
+// Worker withdrawals (Module 6)
+export const getMyPayouts = () => request('/payouts/mine');
+export const requestPayout = (body) => request('/payouts', { method: 'POST', body: JSON.stringify(body) });
+export const getAdminPayouts = (status = '') => request(`/payouts${status ? `?status=${status}` : ''}`);
+export const processPayout = (payoutId, body) => request(`/payouts/${payoutId}`, { method: 'PATCH', body: JSON.stringify(body) });
 export const getHealth = () => request('/health');
 
 // Content translation for the Urdu interface (see lib/autoTranslate.js).

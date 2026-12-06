@@ -43,10 +43,25 @@ async function notifySafely(recipient, values) {
   }
 }
 
+// Fan a notification out to every administrator. Used for platform events an
+// admin must act on (worker verification submissions, new disputes). Required
+// lazily to avoid a require cycle between the User model and this service.
+async function notifyAdmins(values) {
+  try {
+    const User = require('../models/User');
+    const admins = await User.find({ role: 'admin' }).select('_id').lean();
+    return await Promise.all(admins.map((admin) => notifySafely(admin._id, values)));
+  } catch (error) {
+    console.error('Unable to notify administrators:', error.message);
+    return [];
+  }
+}
+
 module.exports = {
   configureRealtime,
   emitToUser,
   emitToUsers,
   createNotification,
   notifySafely,
+  notifyAdmins,
 };

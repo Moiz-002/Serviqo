@@ -22,9 +22,10 @@ function sendError(res, error) {
 }
 
 async function sendAssistantMessage(req, res) {
-  const { text, conversationId, language = 'auto', inputMode = 'text', pagePath = '' } = req.body || {};
+  const { text, conversationId, language = 'auto', inputMode = 'text', pagePath = '', voice = 'female' } = req.body || {};
   if (!LANGUAGES.includes(language)) return res.status(400).json({ error: 'Language must be en, ur or auto' });
   if (!INPUT_MODES.includes(inputMode)) return res.status(400).json({ error: 'Input mode must be text or voice' });
+  if (!['female', 'male'].includes(voice)) return res.status(400).json({ error: 'Voice must be female or male' });
   if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Message text is required' });
   if (text.length > MAX_MESSAGE_LENGTH) return res.status(400).json({ error: `Message must be at most ${MAX_MESSAGE_LENGTH} characters` });
   if (typeof pagePath !== 'string' || pagePath.length > 200) return res.status(400).json({ error: 'Invalid page path' });
@@ -39,6 +40,7 @@ async function sendAssistantMessage(req, res) {
       language,
       inputMode,
       pagePath,
+      persona: voice,
     });
     return res.json(result);
   } catch (error) {
@@ -87,11 +89,12 @@ async function transcribeAudio(req, res) {
 }
 
 async function speakText(req, res) {
-  const { text, language = 'en' } = req.body || {};
+  const { text, language = 'en', voice = 'female' } = req.body || {};
   if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Text is required' });
   if (!['en', 'ur'].includes(language)) return res.status(400).json({ error: 'Language must be en or ur' });
+  if (!['female', 'male'].includes(voice)) return res.status(400).json({ error: 'Voice must be female or male' });
   try {
-    const audio = await synthesize({ text, language });
+    const audio = await synthesize({ text, language, voice });
     if (req.query.format === 'binary' || req.accepts(['application/json', 'audio/wav']) === 'audio/wav') {
       res.set('Content-Type', audio.mimeType);
       res.set('Cache-Control', 'private, max-age=3600');
@@ -116,6 +119,13 @@ function getAssistantConfig(req, res) {
       maxAudioBytes: MAX_AUDIO_BYTES,
       maxSpeechChars: MAX_SPEECH_CHARS,
       acceptedAudioTypes: ['audio/mp4', 'audio/aac', 'audio/wav', 'audio/mpeg', 'audio/ogg', 'audio/webm', 'audio/flac'],
+      // Spoken-reply personas the client can offer. The persona also sets the
+      // Urdu grammar (feminine vs masculine first person), so replies match.
+      personas: [
+        { code: 'female', label: 'Female', urdu: 'خاتون' },
+        { code: 'male', label: 'Male', urdu: 'مرد' },
+      ],
+      defaultPersona: 'female',
     },
     maxMessageLength: MAX_MESSAGE_LENGTH,
     categories: CATEGORIES.map(({ name, urdu, description }) => ({ name, urdu, description })),

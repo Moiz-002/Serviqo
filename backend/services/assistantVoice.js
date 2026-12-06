@@ -52,19 +52,22 @@ async function transcribe({ buffer, mimeType, filename, language = 'en' }) {
   return { text: String(result?.text || '').trim().slice(0, 2000), language: result?.language || language };
 }
 
-async function synthesize({ text, language = 'en' }) {
+async function synthesize({ text, language = 'en', voice = 'female' }) {
   if (!voiceEnabled()) throw new AiServiceError(503, 'Spoken replies are disabled');
   const clean = String(text || '').trim().slice(0, MAX_SPEECH_CHARS);
   if (!clean) throw new AiServiceError(400, 'Text is required');
   const lang = language === 'ur' ? 'ur' : 'en';
-  const key = crypto.createHash('sha256').update(`${lang}\u0000${clean}`).digest('hex');
+  const persona = voice === 'male' ? 'male' : 'female';
+  // The voice is part of the cache key: the same text in a different voice is a
+  // different clip.
+  const key = crypto.createHash('sha256').update(`${persona}:`).update(`${lang}\u0000${clean}`).digest('hex');
   const cached = speechCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     speechCache.delete(key);
     speechCache.set(key, cached);
     return cached.value;
   }
-  const result = await postAiService('/v1/assistant/speak', { text: clean, language: lang }, Number(process.env.ASSISTANT_VOICE_TIMEOUT_MS) || 30_000);
+  const result = await postAiService('/v1/assistant/speak', { text: clean, language: lang, voice: persona }, Number(process.env.ASSISTANT_VOICE_TIMEOUT_MS) || 30_000);
   if (!result?.audioBase64) throw new AiServiceError(503, 'Speech synthesis returned no audio');
   const value = { audioBase64: result.audioBase64, mimeType: result.mimeType || 'audio/wav' };
   speechCache.set(key, { value, expiresAt: Date.now() + SPEECH_CACHE_TTL_MS });

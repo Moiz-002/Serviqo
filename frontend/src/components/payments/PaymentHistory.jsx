@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { Receipt, Wallet, Percent, AlertCircle } from 'lucide-react';
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
-import { DemoBadge } from '@/components/payments/PaymentPanel';
+import { SafepayBadge } from '@/components/payments/PaymentPanel';
+import WithdrawPanel from '@/components/payments/WithdrawPanel';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import AutoText from '@/components/i18n/AutoText';
 
@@ -50,7 +51,7 @@ export default function PaymentHistory({ role }) {
           <h1 className="t-heading-xl">{isWorker ? t('payments.earningsTitle') : t('payments.historyTitle')}</h1>
           <p className="mt-1 text-neutral-600">{isWorker ? t('payments.earningsSubtitle') : t('payments.historySubtitle')}</p>
         </div>
-        <DemoBadge />
+        <SafepayBadge environment={data.gateway?.environment} />
       </header>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -68,6 +69,8 @@ export default function PaymentHistory({ role }) {
           </>
         )}
       </div>
+
+      {isWorker && <WithdrawPanel />}
 
       <section className="overflow-hidden rounded-3xl border border-neutral-200 bg-white">
         {payments.length === 0 ? (
@@ -96,7 +99,7 @@ export default function PaymentHistory({ role }) {
                         </p>
                       )}
                       <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>
-                        {ok ? t('payments.statusSucceeded') : t('payments.statusFailed')}
+                        {ok ? t('payments.statusSucceeded') : payment.status === 'pending' ? t('payments.statusPending') : t('payments.statusFailed')}
                       </span>
                     </div>
                     {ok && (

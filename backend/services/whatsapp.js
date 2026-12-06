@@ -9,6 +9,50 @@ const {
   useMultiFileAuthState,
 } = require('@whiskeysockets/baileys');
 
+// libsignal (inside Baileys) prints a full stack trace with console.error
+// every time it cannot decrypt an *incoming* message to the linked number
+// ("Session error: Bad MAC", "Failed to decrypt message…"), plus info lines
+// for every session change. Serviqo only sends OTPs and never reads incoming
+// messages, so these are harmless; they are counted and summarised instead of
+// flooding the server log. Every other console message is untouched.
+const LIBSIGNAL_NOISE = [
+  /^Session error:/,
+  /^Failed to decrypt message with any known session/,
+  /^Closing open session in favor of incoming prekey bundle/,
+  /^Decrypted message with closed session/,
+  /^Closing session:/,
+  /^Opening session:/,
+  /^Removing old closed session:/,
+  /^Session already (closed|open)/,
+  /^Migrating session to:/,
+];
+let suppressedSignalLogs = 0;
+let signalSummaryTimer;
+function installLibsignalLogFilter() {
+  if (process.env.WHATSAPP_VERBOSE_SIGNAL_LOGS === 'true' || console.__serviqoSignalFilter) return;
+  for (const level of ['error', 'warn', 'info', 'log']) {
+    const original = console[level].bind(console);
+    console[level] = (...args) => {
+      if (typeof args[0] === 'string' && LIBSIGNAL_NOISE.some((re) => re.test(args[0]))) {
+        suppressedSignalLogs += 1;
+        if (!signalSummaryTimer) {
+          signalSummaryTimer = setTimeout(() => {
+            signalSummaryTimer = null;
+            const count = suppressedSignalLogs;
+            suppressedSignalLogs = 0;
+            process.stdout.write(`[whatsapp] ${count} incoming-message decryption notice(s) hidden (harmless for OTP sending). Set WHATSAPP_VERBOSE_SIGNAL_LOGS=true to show them.\n`);
+          }, 60_000);
+          signalSummaryTimer.unref?.();
+        }
+        return;
+      }
+      original(...args);
+    };
+  }
+  console.__serviqoSignalFilter = true;
+}
+installLibsignalLogFilter();
+
 const CONNECT_TIMEOUT_MS = Number(process.env.WHATSAPP_CONNECT_TIMEOUT_MS) || 20000;
 const MAX_BACKOFF_MS = 60000;
 

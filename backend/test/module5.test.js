@@ -40,7 +40,7 @@ test('message submission requires non-empty text or content', async () => {
 
   Message.create = originalCreate;
   assert.equal(res.statusCode, 400);
-  assert.equal(res.body.error, 'Message text is required');
+  assert.equal(res.body.error, 'A message, photo, voice note or location is required');
   assert.equal(created, false);
 });
 
@@ -54,10 +54,18 @@ test('message documents require text or an image attachment', async () => {
     ...messageFields,
     imageUrl: 'https://res.cloudinary.com/serviqo/image/upload/serviqo/chat/photo.webp',
   }).validate());
+  await assert.doesNotReject(() => new Message({
+    ...messageFields,
+    audioUrl: 'https://res.cloudinary.com/serviqo/video/upload/serviqo/chat_audio/note.m4a',
+  }).validate());
+  await assert.doesNotReject(() => new Message({
+    ...messageFields,
+    location: { lat: 31.5, lng: 74.3, label: 'DHA, Lahore' },
+  }).validate());
   await assert.rejects(() => new Message({
     ...messageFields,
     text: '   ',
-  }).validate(), /A message must contain text or an image/);
+  }).validate(), /must contain text, an image, a voice note or a location/);
 });
 
 test('image-only message stores its Cloudinary URL and updates the conversation preview', async (t) => {
@@ -90,7 +98,7 @@ test('image-only message stores its Cloudinary URL and updates the conversation 
   assert.equal(res.statusCode, 201);
   assert.equal(createdMessage.text, '');
   assert.equal(createdMessage.imageUrl, 'https://res.cloudinary.com/serviqo/image/upload/serviqo/chat/photo.webp');
-  assert.equal(conversation.lastMessage, 'Image attachment');
+  assert.equal(conversation.lastMessage, '📷 Photo');
   assert.equal(res.body.message.imageUrl, createdMessage.imageUrl);
 });
 

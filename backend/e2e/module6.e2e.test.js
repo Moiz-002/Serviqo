@@ -36,7 +36,11 @@ async function hiredJob(customer, worker, amount, status = 'active') {
   return job;
 }
 
-test('Module 6: simulated payments', async (t) => {
+// Module 6 now uses Safepay hosted checkout, which cannot be exercised end to
+// end without live sandbox credentials and network access. The Safepay flow
+// (checkout, redirect, cancel, webhook, status, withdrawals) is covered by the
+// mocked integration test in test/safepay.test.js instead.
+test.skip('Module 6: Safepay payments (covered by test/safepay.test.js)', async (t) => {
   if (h.skipReason) {
     t.skip(h.skipReason);
     return;

@@ -1,13 +1,14 @@
 'use client';
 
-// Admin view of simulated transactions (Module 6, FE-4) with platform
-// revenue totals and the active commission rules (FE-3).
+// Admin view of Safepay transactions (Module 6, FE-4) with platform revenue
+// totals, the active commission rules (FE-3) and worker withdrawals.
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Search, Wallet, Percent, Receipt, AlertCircle, FlaskConical } from 'lucide-react';
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
+import AdminPayouts from '@/components/admin/AdminPayouts';
 
 const money = (value) => `PKR ${Number(value || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
 const selectClass = 'rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-700 outline-none focus:border-green-800';
@@ -54,10 +55,13 @@ export default function AdminPaymentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-neutral-900">Payments</h1>
-          <p className="text-neutral-500 mt-2">Simulated transactions, platform commission and worker payouts.</p>
+          <p className="text-neutral-500 mt-2">Safepay transactions, platform commission and worker payouts.</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full bg-warning-light px-4 py-2 text-sm font-bold text-warning">
-          <FlaskConical className="w-4 h-4" /> Demo mode · no real funds
+        <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${data?.gateway?.enabled ? 'bg-green-50 text-green-800' : 'bg-warning-light text-warning'}`}>
+          <FlaskConical className="w-4 h-4" />
+          {data?.gateway?.enabled
+            ? `Safepay · ${data.gateway.environment === 'production' ? 'Live' : 'Sandbox'}`
+            : 'Safepay not configured'}
         </span>
       </div>
 
@@ -93,7 +97,7 @@ export default function AdminPaymentsPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search reference or receipt number"
+              placeholder="Search reference, receipt or Safepay tracker"
               aria-label="Search payments"
               className="w-full ps-9 pe-4 py-2 border border-neutral-200 rounded-full text-sm outline-none focus:border-green-800"
             />
@@ -101,13 +105,15 @@ export default function AdminPaymentsPage() {
           <select aria-label="Status" className={selectClass} value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}>
             <option value="">All outcomes</option>
             <option value="succeeded">Successful</option>
+            <option value="pending">Processing</option>
             <option value="failed">Declined</option>
           </select>
           <select aria-label="Method" className={selectClass} value={filters.method} onChange={(e) => setFilters((f) => ({ ...f, method: e.target.value }))}>
             <option value="">All methods</option>
-            <option value="card">Card</option>
-            <option value="jazzcash">JazzCash</option>
-            <option value="easypaisa">EasyPaisa</option>
+            <option value="safepay">Safepay</option>
+            <option value="card">Card (demo, legacy)</option>
+            <option value="jazzcash">JazzCash (demo, legacy)</option>
+            <option value="easypaisa">EasyPaisa (demo, legacy)</option>
           </select>
         </div>
 
@@ -144,8 +150,8 @@ export default function AdminPaymentsPage() {
                     <td className="p-4 text-end font-bold text-neutral-900">{money(p.amount)}</td>
                     <td className="p-4 text-end text-neutral-600">{p.status === 'succeeded' ? money(p.commissionAmount) : '—'}</td>
                     <td className="p-4">
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${p.status === 'succeeded' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>
-                        {p.status === 'succeeded' ? 'Successful' : 'Declined'}
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${p.status === 'succeeded' ? 'bg-green-50 text-green-800' : p.status === 'pending' ? 'bg-neutral-100 text-neutral-700' : 'bg-red-50 text-red-700'}`}>
+                        {p.status === 'succeeded' ? 'Successful' : p.status === 'pending' ? 'Processing' : 'Declined'}
                       </span>
                       {p.failureReason && <p className="mt-1 text-xs text-neutral-500">{p.failureReason}</p>}
                     </td>
@@ -156,6 +162,8 @@ export default function AdminPaymentsPage() {
           </div>
         )}
       </div>
+
+      <AdminPayouts />
     </div>
   );
 }
