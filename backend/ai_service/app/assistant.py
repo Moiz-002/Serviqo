@@ -375,7 +375,15 @@ def build_speech(request: SpeakRequest, client: Any = None) -> SpeakResponse:
     core = _core()
     gemini = client or core._client()
     model = tts_model()
-    style = "in clear, friendly Urdu" if request.language == "ur" else "in a clear, friendly tone"
+    # Pronunciation guidance matters a lot for Urdu: without it the model can
+    # drift toward Hindi or Arabic phonetics. Nudge it to natural Pakistani Urdu.
+    if request.language == "ur":
+        style = (
+            "as a warm, natural native Urdu speaker from Pakistan, using correct Pakistani Urdu "
+            "pronunciation and intonation — not Hindi and not Arabic. Speak clearly and conversationally"
+        )
+    else:
+        style = "in a clear, friendly, natural tone"
     try:
         response = gemini.models.generate_content(
             model=model,

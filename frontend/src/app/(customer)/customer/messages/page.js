@@ -6,6 +6,9 @@ import {
   Send,
 
   Image as ImageIcon,
+  Mic,
+  Square,
+  MapPin,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -32,6 +35,11 @@ export default function MessagesPage() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [isSending, setIsSending] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const mediaRecorderRef = useRef(null);
+  const recChunksRef = useRef([]);
+  const recTimerRef = useRef(null);
   const [showMobileList, setShowMobileMobileList] = useState(true);
   const [myUserId, setMyUserId] = useState(null);
   const [typingState, setTypingState] = useState(null);
@@ -269,6 +277,76 @@ export default function MessagesPage() {
     });
   };
 
+  const sendAttachment = async (body, previewText) => {
+    if (!activeConv || isSending) return;
+    setIsSending(true);
+    try {
+      const data = await api.sendMessage(activeConv._id, body);
+      const outgoing = data.message;
+      if (outgoing) {
+        setMessages((current) => (current.some((m) => m._id === outgoing._id) ? current : [...current, outgoing]));
+        setConversations((current) => current.map((c) => (
+          String(c._id) === String(activeConv._id)
+            ? { ...c, lastMessage: previewText, lastMessageAt: outgoing.createdAt }
+            : c)));
+      }
+    } catch (err) {
+      showToast(err.message || t('chat.sendFailed'), 'error');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      recChunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size) recChunksRef.current.push(e.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        if (recTimerRef.current) clearInterval(recTimerRef.current);
+        const seconds = recSeconds;
+        setIsRecording(false);
+        setRecSeconds(0);
+        const blob = new Blob(recChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size < 1200) return;
+        const form = new FormData();
+        form.append('audio', blob, 'voice.webm');
+        form.append('audioDuration', String(seconds));
+        await sendAttachment(form, t('chat.voiceMessage') || 'Voice message');
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = setInterval(() => setRecSeconds((s) => {
+        if (s >= 120) { stopRecording(); return s; }
+        return s + 1;
+      }), 1000);
+    } catch (err) {
+      showToast(t('chat.micDenied') || 'Allow microphone access to record a voice message.', 'error');
+    }
+  };
+
+  const stopRecording = () => {
+    try { mediaRecorderRef.current?.stop(); } catch (_) { /* ignore */ }
+  };
+
+  const shareLocation = () => {
+    if (!navigator.geolocation) {
+      showToast(t('chat.noGeo') || 'Location is not available on this device.', 'error');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => sendAttachment(
+        { lat: pos.coords.latitude, lng: pos.coords.longitude },
+        t('chat.location') || 'Location'),
+      () => showToast(t('chat.geoDenied') || 'Allow location access to share your location.', 'error'),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
+
   const handleMessageChange = (event) => {
     const nextMessage = event.target.value;
     setMessage(nextMessage);
@@ -300,7 +378,7 @@ export default function MessagesPage() {
     : '';
 
   return (
-    <div className="h-[calc(100vh-140px)] min-h-[600px] flex gap-6 animate-in fade-in duration-500">
+    <div className="flex h-[calc(100dvh-10rem)] gap-4 animate-in fade-in duration-500 md:h-[calc(100vh-140px)] md:min-h-[600px] md:gap-6">
       {/* Contact List */}
       <Card className={`
         w-full md:w-80 lg:w-96 p-0 border-neutral-200/60 overflow-hidden flex flex-col shrink-0
@@ -470,6 +548,22 @@ export default function MessagesPage() {
                       />
                     </button>
                   )}
+                  {msg.audioUrl && (
+                    <audio controls src={msg.audioUrl} className="mb-2 h-10 w-56 max-w-full">
+                      <track kind="captions" />
+                    </audio>
+                  )}
+                  {msg.location && typeof msg.location.lat === 'number' && (
+                    <a
+                      href={`https://maps.google.com/?q=${msg.location.lat},${msg.location.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`mb-2 flex items-center gap-2 rounded-xl border p-2 ${isMe ? 'border-white/30' : 'border-neutral-200'}`}
+                    >
+                      <MapPin className="h-5 w-5 shrink-0" />
+                      <span className="text-sm font-semibold underline">{msg.location.label || t('chat.openLocation') || 'Open shared location'}</span>
+                    </a>
+                  )}
                   {(msg.text || msg.content) && (
                     <AutoText as="p" className="text-sm font-medium leading-relaxed whitespace-pre-line" text={msg.text || msg.content} />
                   )}
@@ -510,8 +604,8 @@ export default function MessagesPage() {
               </button>
             </div>
           )}
-          <div className="flex items-end gap-4 max-w-5xl mx-auto">
-            <div className="flex items-center gap-1 mb-1 shrink-0">
+          <div className="flex items-end gap-2 max-w-5xl mx-auto sm:gap-4">
+            <div className="flex items-center gap-0.5 mb-1 shrink-0">
               <input
                 ref={imageInputRef}
                 type="file"
@@ -527,6 +621,22 @@ export default function MessagesPage() {
                 aria-label={t('chat.attachPhoto')}
               >
                 <ImageIcon className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={isRecording ? stopRecording : startRecording}
+                className={`rounded-xl p-2 transition-colors ${isRecording ? 'text-red-600 animate-pulse' : 'text-text-tertiary hover:text-primary'}`}
+                aria-label={isRecording ? (t('chat.stopRecording') || 'Stop recording') : (t('chat.recordVoice') || 'Record voice message')}
+              >
+                {isRecording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={shareLocation}
+                className="rounded-xl p-2 text-text-tertiary transition-colors hover:text-primary"
+                aria-label={t('chat.shareLocation') || 'Share location'}
+              >
+                <MapPin className="h-5 w-5" />
               </button>
             </div>
             

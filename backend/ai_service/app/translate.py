@@ -29,13 +29,11 @@ MAX_TOTAL_CHARS = 20_000
 Target = Literal["ur", "en"]
 LANGUAGE_NAMES = {"ur": "Urdu", "en": "English"}
 
-# Devanagari (Hindi) block. Gemini sometimes answers Urdu requests in Hindi
-# script because the languages are close; we detect and reject that.
-_DEVANAGARI = tuple(chr(c) for c in range(0x0900, 0x0980))
-
-
-def _has_devanagari(text: str) -> bool:
-    return any(ch in text for ch in _DEVANAGARI) if text else False
+# Non-Urdu Indic scripts (Devanagari/Hindi, Bengali, Gurmukhi, Gujarati, Oriya,
+# Tamil, Telugu, Kannada, Malayalam, Sinhala) occupy U+0900–U+0DFF. Urdu uses
+# the Arabic block, so Gemini emitting any of these is a slip we reject.
+def _has_foreign_script(text: str) -> bool:
+    return any('ऀ' <= ch <= '෿' for ch in text) if text else False
 
 
 def _core() -> Any:
@@ -123,17 +121,19 @@ def build_translations(request: TranslateRequest, client: Any = None) -> Transla
         for original, translated in zip(request.texts, result.translations)
     ]
 
-    # Guard against Hindi/Devanagari output for Urdu: retry the offending texts
-    # once, then fall back to the original so a Hindi string never reaches users.
+    # Guard against non-Urdu scripts (Hindi/Bengali/etc.): retry the offending
+    # texts once, then fall back to the original so a wrong-script string never
+    # reaches users.
     if request.target == "ur":
-        bad = [i for i, t in enumerate(translations) if _has_devanagari(t)]
+        bad = [i for i, t in enumerate(translations) if _has_foreign_script(t)]
         if bad:
             try:
                 retry_req = TranslateRequest(texts=[request.texts[i] for i in bad], target="ur")
                 retry = gemini.interactions.create(
                     model=core.GEMINI_MODEL,
                     input=translation_prompt(retry_req.texts, "ur") +
-                    "\n\nThe previous attempt wrongly used Hindi/Devanagari. Output Perso-Arabic Urdu script only.",
+                    "\n\nThe previous attempt wrongly used a non-Urdu script (e.g. Hindi/Devanagari or "
+                    "Bengali). Output Perso-Arabic Urdu script only.",
                     response_format={
                         "type": "text",
                         "mime_type": "application/json",
@@ -145,10 +145,10 @@ def build_translations(request: TranslateRequest, client: Any = None) -> Transla
                     if slot < len(fixed):
                         translations[idx] = fixed[slot].strip() or request.texts[idx]
             except Exception as error:  # noqa: BLE001 - retry is best-effort
-                logger.warning("Urdu Devanagari retry failed (%s)", type(error).__name__)
-            # Anything still in Devanagari falls back to the original text.
+                logger.warning("Urdu foreign-script retry failed (%s)", type(error).__name__)
+            # Anything still in a non-Urdu script falls back to the original text.
             for i in bad:
-                if _has_devanagari(translations[i]):
+                if _has_foreign_script(translations[i]):
                     translations[i] = request.texts[i]
 
     return TranslateResponse(translations=translations, target=request.target, model=core.GEMINI_MODEL)
