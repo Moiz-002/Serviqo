@@ -3,6 +3,7 @@ const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const Job = require('../models/Job');
+const Bid = require('../models/Bid');
 const { emitToUser, emitToUsers, notifyNewMessage, clearMessageNotifications } = require('../services/realtime');
 const { pushSafely } = require('../services/push');
 
@@ -67,7 +68,14 @@ async function getOrCreateConversation(req, res) {
       && otherParticipant.role === 'worker'
       && otherParticipant.isVerified
       && otherParticipant.cnicVerified;
-    if (!isAssignedWorker && !isOwnersAssignedWorker && !isEligibleRecommendedWorker) {
+    // A customer can talk to any worker who sent a proposal for their job
+    // (to ask questions or negotiate) before choosing one.
+    const isBidder = isCustomerOwner
+      && !isOwnersAssignedWorker
+      && !isEligibleRecommendedWorker
+      && otherParticipant.role === 'worker'
+      && Boolean(await Bid.exists({ job: job._id, worker: otherParticipant._id, status: { $in: ['pending', 'countered', 'accepted'] } }));
+    if (!isAssignedWorker && !isOwnersAssignedWorker && !isEligibleRecommendedWorker && !isBidder) {
       return res.status(403).json({ error: 'You cannot start a conversation for this job' });
     }
   }

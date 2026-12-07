@@ -188,19 +188,23 @@ function parseYesNo(transcript) {
 }
 
 /** Years of experience → onboarding bucket: less-1 | 1-2 | 3-5 | 6-10 | 10. */
-function parseExperience(transcript) {
+// Years of experience as a number (0.5 for "a few months"), or null.
+function parseYears(transcript) {
   const text = normalize(transcript);
   if (/(کم|less|aadha|آدھا|چند مہینے|مہینے|month)/.test(text) && !/\d|سال سے زیادہ/.test(text.replace(/\d+\s*(مہینے|month)/, ''))) {
-    return 'less-1';
+    return 0.5;
   }
-  let years = null;
   const number = text.match(/\d+/);
-  if (number) years = Number(number[0]);
-  else {
-    for (const token of text.split(' ')) {
-      if (NUMBER_WORDS[token] !== undefined) { years = NUMBER_WORDS[token]; break; }
-    }
+  if (number) return Number(number[0]);
+  for (const token of text.split(' ')) {
+    if (NUMBER_WORDS[token] !== undefined) return NUMBER_WORDS[token];
   }
+  return null;
+}
+
+// The web's experience bucket for the same answer.
+function parseExperience(transcript) {
+  const years = parseYears(transcript);
   if (years === null) return null;
   if (years < 1) return 'less-1';
   if (years <= 2) return '1-2';
@@ -262,7 +266,8 @@ async function extractField({ field, transcript, language = 'ur', category }) {
     case 'amount':
       return { value: parseAmount(text), source: 'parser' };
     case 'experience':
-      return { value: parseExperience(text), source: 'parser' };
+      // value: web bucket; years: the number, used by the mobile app.
+      return { value: parseExperience(text), years: parseYears(text), source: 'parser' };
     case 'city': {
       const city = parseCity(text);
       if (city) return { value: city, source: 'parser' };
@@ -308,6 +313,7 @@ module.exports = {
   parseAmount,
   parseYesNo,
   parseExperience,
+  parseYears,
   parseCity,
   parseCategory,
   parseName,

@@ -1,0 +1,221 @@
+[
+  {
+    "figure": 1, "caption": "Account-type selection during web registration",
+    "images": [["fig-4-01-web-registration.png", "Web registration with the customer and worker account choices."]],
+    "sections": [["4.5.1", "User Authentication", "Web registration begins by asking how the user intends to use Serviqo. The choice between a customer account and a worker account sets the account role. Later steps collect contact details and a password, then use a verification code to confirm the phone number. Figure 4.1 shows the account-type selection."]]
+  },
+  {
+    "figure": 2, "caption": "Web sign-in screen",
+    "images": [["fig-4-02-web-login.png", "Web form with customer and worker choices, identifier, password and recovery links."]],
+    "sections": [["4.5.2", "User Login", "Registered customers and workers can enter an email address or mobile number and a password. The screen links to password recovery, code-based sign-in, and registration. Figure 4.2 shows the credential form."]]
+  },
+  {
+    "figure": 3, "caption": "Worker onboarding profile step on the web",
+    "images": [["fig-4-03-web-onboarding.png", "First step of the worker setup wizard with profile fields and later steps for work, photos, CNIC and hours."]],
+    "sections": [["4.5.3", "Worker Onboarding", "The onboarding wizard collects the worker’s public profile, trade and skills, work photographs, identity documents, and working hours across separate steps. Figure 4.3 shows the first profile step and the order of the remaining steps."]]
+  },
+  {
+    "figure": 4, "caption": "Customer dashboard on the web",
+    "images": [["fig-4-04-web-customer-dashboard.png", "Customer dashboard showing job totals, recent requests, notifications and the Post a new job action."]],
+    "sections": [["4.5.4", "Customer Dashboard Overview", "The customer dashboard groups requests by status and provides access to recent jobs, notifications, and the form for posting a new job. Figure 4.4 shows the dashboard with sample requests."]]
+  },
+  {
+    "figure": 5, "caption": "Initial step of posting a job on the web",
+    "images": [["fig-4-05-web-post-job.png", "Job posting wizard with its progress indicator and first-step service request fields."]],
+    "sections": [["4.5.5", "Post Job Screen", "Customers use a guided form to describe the work, select a service category, provide the location, and choose timing and budget. The form also supports reference photographs. Figure 4.5 shows the first step."]]
+  },
+  {
+    "figure": 6, "caption": "Worker dashboard on the web",
+    "images": [["fig-4-06-web-worker-dashboard.png", "Worker dashboard with onboarding tasks, activity indicators, job discovery and hired work."]],
+    "sections": [["4.5.6", "Worker Dashboard", "The worker dashboard shows profile setup tasks, activity indicators, and navigation to available and hired work. Figure 4.6 shows the overview for a signed-in worker."]]
+  },
+  {
+    "figure": 7, "caption": "Administrator dashboard on the web",
+    "images": [["fig-4-07-web-admin-dashboard.png", "Administrator dashboard with marketplace summary cards and role-specific navigation."]],
+    "sections": [["4.5.7", "Admin Dashboard", "The administrator dashboard summarises marketplace activity and links to operational screens for users, jobs, verification, payments and disputes. Figure 4.7 shows the overview using local sample records."]]
+  },
+  {
+    "figure": 8, "caption": "Mobile authentication screens: (a) sign-in and (b) registration details",
+    "layout": "pair",
+    "images": [["fig-4-08a-mobile-login.png", "Flutter sign-in screen with role choice, identifier and password fields."], ["fig-4-08b-mobile-registration.png", "Flutter registration step with name, mobile number and optional email."]],
+    "sections": [
+      ["4.5.8", "Login Screen", "The Flutter sign-in screen lets a user select a role and enter their registered identifier and password. Figure 4.8(a) shows the sign-in form."],
+      ["4.5.9", "Signup Screen", "The Flutter registration flow collects the user’s name, phone number and optional email before the password and phone-verification steps. Figure 4.8(b) shows the personal-details step."]
+    ]
+  },
+  {
+    "figure": 9, "caption": "Mobile dashboard screens: (a) worker and (b) customer",
+    "layout": "pair",
+    "images": [["fig-4-09a-mobile-worker-dashboard.png", "Flutter worker dashboard with work and proposal summaries."], ["fig-4-09b-mobile-customer-dashboard.png", "Flutter customer dashboard with a Post a Job action and request or activity summaries."]],
+    "sections": [
+      ["4.5.10", "Worker Mobile Overview", "The mobile worker dashboard brings together work status, proposals, and navigation to jobs and profile features. Figure 4.9(a) shows the worker’s overview."],
+      ["4.5.11", "Customer Mobile Overview", "The mobile customer dashboard links to job posting, service requests, and recent activity. Figure 4.9(b) shows the customer’s overview."]
+    ]
+  },
+  {
+    "figure": 10, "caption": "Open service requests and search filters on the web",
+    "images": [["fig-4-10-web-job-discovery.png", "Public job listing with filters and local open service requests."]],
+    "sections": [["4.5.12", "Service Request Discovery", "The job listing displays open service requests with filters for narrowing the results. A listing card summarises the work so a visitor can decide which request to open. Figure 4.10 shows the listing populated with a sample job."]]
+  },
+  {
+    "figure": 11, "caption": "Customer proposal review on the web",
+    "images": [["fig-4-11-web-proposals.png", "Proposal panel showing the worker’s price, expected duration, description and customer actions."]],
+    "sections": [["4.5.13", "Proposal Review and Negotiation", "The proposals panel shows the worker’s proposed amount, expected duration, and description of the work. The customer can review the offer, use the available messaging or negotiation controls, and decide whether to hire. Figure 4.11 shows a pending offer."]]
+  },
+  {
+    "figure": 12, "caption": "Customer view of the job progress timeline on the web",
+    "images": [["fig-4-12-web-job-tracking.png", "Job timeline with Hired and On the way recorded, and later milestones shown below."]],
+    "sections": [["4.5.14", "Job Progress Tracking", "After hiring a worker, the customer can follow progress through the milestones on the job detail page. Completed milestones can include a timestamp and a short note from the worker. Figure 4.12 shows a job after the On the way update."]]
+  },
+  {
+    "figure": 13, "caption": "Job-linked customer and worker messaging on the web",
+    "images": [["fig-4-13-web-messaging.png", "Web messages with a job-linked conversation and sample coordination messages."]],
+    "sections": [["4.5.15", "Job Messaging", "The messaging screen lists conversations and displays the selected thread. Participants can use a job-linked conversation to clarify requirements and coordinate the work. Figure 4.13 shows the customer’s view of a sample conversation."]]
+  },
+  {
+    "figure": 14, "caption": "Customer payment history on the web",
+    "images": [["fig-4-14-web-payment-history.png", "Customer payments page showing totals and the empty history state for the local sample account."]],
+    "sections": [["4.5.16", "Customer Payment History", "The customer payments screen summarises amounts paid, transactions, and unsuccessful attempts. Successful payment entries provide access to their receipts. Figure 4.14 shows the initial state for a sample account with no recorded transactions."]]
+  },
+  {
+    "figure": 15, "caption": "Decision-support panels on the web: (a) price guidance and (b) worker matching",
+    "layout": "stack",
+    "images": [["fig-4-15a-web-pricing-advisor.png", "Price guidance panel showing an indicative PKR range and estimate details."], ["fig-4-15b-web-recommendations.png", "Worker matching panel with an action to find suitable professionals for the request."]],
+    "sections": [["4.5.17", "Price Guidance and Worker Recommendations", "The job page gives customers two forms of decision support. The pricing panel provides an indicative range for comparison with offers. The recommendation panel lets customers request worker matches for that job. Figure 4.15 shows these panels."]]
+  },
+  {
+    "figure": 16, "caption": "Chat and voice controls in the web assistant",
+    "images": [["fig-4-16-web-assistant.png", "Serviqo Assistant panel with Chat and Voice tabs, language selection, and a message composer."]],
+    "sections": [["4.5.18", "Serviqo Assistant", "The web assistant provides chat and voice modes, along with language selection. Customers can ask questions about services and use it to prepare a job request. Figure 4.16 shows the assistant at the start of a conversation."]]
+  },
+  {
+    "figure": 17, "caption": "Administrator worker-verification queue on the web",
+    "images": [["fig-4-17-web-worker-verification.png", "Administrator’s Worker Verification page with filters and no identity documents displayed."]],
+    "sections": [["4.5.19", "Administrative Worker Verification", "Administrators use the worker-verification screen to review identity submissions and track their verification status. Figure 4.17 shows the review queue without identity documents."]]
+  },
+  {
+    "figure": 18, "caption": "Mobile coordination screens: (a) job tracking and (b) messaging",
+    "layout": "pair",
+    "images": [["fig-4-18a-mobile-job-tracking.png", "Flutter customer job-tracking screen with the request status and work details."], ["fig-4-18b-mobile-messaging.png", "Flutter job-linked chat screen with sample messages and the composer."]],
+    "sections": [["4.5.20", "Mobile Job Tracking and Messaging", "The mobile tracking screen lets customers follow an assigned request. The conversation screen gives the customer and worker a place to coordinate the work. Figure 4.18 shows the two screens using sample records."]]
+  },
+  {
+    "figure": 19, "caption": "Mobile payment quote in Safepay sandbox mode",
+    "images": [["fig-4-19-mobile-payment.png", "Flutter checkout quoting the agreed amount, platform fee and worker payout in sandbox mode."]],
+    "sections": [["4.5.21", "Mobile Payment Checkout", "Before proceeding to hosted checkout, the mobile payment screen displays the agreed amount, the platform fee and the amount payable to the worker. Figure 4.19 shows a sandbox quote populated with sample data."]]
+  },
+  {
+    "figure": 20, "caption": "Administrator job-management screen on the web",
+    "images": [["fig-4-20-web-admin-jobs.png", "Administrator’s job listing with filters and synthetic marketplace requests."]],
+    "sections": [["4.5.22", "Administrative Job Management", "The administrative jobs screen provides an overview of marketplace requests and their current status. Search and status filters allow the administrator to narrow the listing. Figure 4.20 shows the screen with sample requests."]]
+  },
+  {
+    "figure": 21, "caption": "Serviqo public home page on the web",
+    "images": [["fig-4-21-web-home.png", "Serviqo home page with entry points for finding help, posting a job and using the marketplace."]],
+    "sections": [["4.5.23", "Public Home Page", "The public home page introduces the marketplace and provides entry points for customers and workers. Figure 4.21 shows the web landing screen before sign-in."]]
+  },
+  {
+    "figure": 22, "caption": "Web password-recovery request",
+    "images": [["fig-4-22-web-password-recovery.png", "Password-recovery form with the registered mobile number field."]],
+    "sections": [["4.5.24", "Password Recovery on the Web", "A user who has forgotten their password begins recovery by entering the mobile number associated with their account. Figure 4.22 shows the request form before a verification code is requested."]]
+  },
+  {
+    "figure": 23, "caption": "Worker profile editor on the web",
+    "images": [["fig-4-23-web-worker-profile.png", "Signed-in worker profile page with editable personal and service information."]],
+    "sections": [["4.5.25", "Worker Profile Management", "Workers can review and update the profile information associated with their service listings. Figure 4.23 shows the signed-in worker’s profile editor."]]
+  },
+  {
+    "figure": 24, "caption": "Customer alerts on the web",
+    "images": [["fig-4-24-web-alerts.png", "Customer alerts page with marketplace events from the local sample workflow."]],
+    "sections": [["4.5.26", "Web Notifications", "The alerts screen presents account and job events in one place. Notifications let the customer return to the relevant job or conversation. Figure 4.24 shows events produced during the sample workflow."]]
+  },
+  {
+    "figure": 25, "caption": "Worker earnings and withdrawal controls on the web",
+    "images": [["fig-4-25-web-worker-earnings.png", "Worker earnings page with summary and balance controls for the local sample account."]],
+    "sections": [["4.5.27", "Worker Earnings and Withdrawals", "Workers can view their earnings, fees and payments. The withdrawal panel shows the current balance and provides an entry point for requesting a payout. Figure 4.25 shows the page for the sample worker."]]
+  },
+  {
+    "figure": 26, "caption": "Administrator user-management screen",
+    "images": [["fig-4-26-web-admin-users.png", "User-management page with synthetic customer, worker and administrator records."]],
+    "sections": [["4.5.28", "Administrative User Management", "Administrators use the user-management screen to locate marketplace accounts and review their roles and status. Figure 4.26 shows the account list populated with synthetic records."]]
+  },
+  {
+    "figure": 27, "caption": "Administrator payments and withdrawal queues",
+    "images": [["fig-4-27-web-admin-payments.png", "Admin Payments screen showing marketplace payment summaries and navigation for withdrawals."]],
+    "sections": [["4.5.29", "Administrative Payment Oversight", "The administrator payments screen provides summaries and views for monitoring transactions and worker withdrawals. Figure 4.27 shows the oversight screen in the isolated environment."]]
+  },
+  {
+    "figure": 28, "caption": "Administrator disputes and complaints queue",
+    "images": [["fig-4-28-web-admin-disputes.png", "Disputes and Complaints screen with status filters and queue controls."]],
+    "sections": [["4.5.30", "Administrative Dispute Review", "Administrators use the disputes screen to locate complaints and review their current status. Figure 4.28 shows the review interface."]]
+  },
+  {
+    "figure": 29, "caption": "Mobile account workflows: (a) recovery and (b) worker setup",
+    "layout": "pair",
+    "images": [["fig-4-29a-mobile-password-recovery.png", "Flutter password-recovery request with the registered phone number field."], ["fig-4-29b-mobile-worker-setup.png", "Flutter worker setup showing the first step of the professional profile wizard."]],
+    "sections": [["4.5.31", "Mobile Recovery and Worker Setup", "The mobile recovery form starts the process of resetting a password. The worker setup wizard separately collects details for a worker’s professional profile. Figure 4.29 shows the entry screen for each flow."]]
+  },
+  {
+    "figure": 30, "caption": "Mobile job screens: (a) job posting and (b) job discovery",
+    "layout": "pair",
+    "images": [["fig-4-30a-mobile-job-posting.png", "Flutter job posting wizard with the initial service category choices."], ["fig-4-30b-mobile-job-discovery.png", "Flutter available-jobs listing showing sample requests and search controls."]],
+    "sections": [["4.5.32", "Mobile Job Posting and Discovery", "Customers can start a job request by selecting the service they need. Workers can search available requests and open a listing for more detail. Figure 4.30 shows both workflows."]]
+  },
+  {
+    "figure": 31, "caption": "Mobile proposal screens: (a) submission form and (b) customer review",
+    "layout": "pair",
+    "images": [["fig-4-31a-mobile-proposal-form.png", "Flutter proposal form with price, duration, proposal text and submission controls."], ["fig-4-31b-mobile-proposal-review.png", "Flutter customer list of proposals received for a sample job."]],
+    "sections": [["4.5.33", "Mobile Proposal Submission and Review", "Workers can prepare a proposal with a price and a description of the work. Customers can review proposals received for their job. Figure 4.31 shows the two role-specific views."]]
+  },
+  {
+    "figure": 32, "caption": "Mobile screens: (a) notifications and (b) worker profile",
+    "layout": "pair",
+    "images": [["fig-4-32a-mobile-notifications.png", "Flutter notifications list with sample job or message events."], ["fig-4-32b-mobile-worker-profile.png", "Flutter worker profile showing sample professional details and service information."]],
+    "sections": [["4.5.34", "Mobile Notifications and Worker Profile", "The notifications inbox brings job and account updates together. The worker profile presents professional information such as the worker’s trade, location and experience. Figure 4.32 shows both screens."]]
+  },
+  {
+    "figure": 33, "caption": "Mobile assistance: (a) worker recommendations and (b) the Serviqo Assistant",
+    "layout": "pair",
+    "images": [["fig-4-33a-mobile-recommendations.png", "Flutter worker recommendation screen for a sample service request."], ["fig-4-33b-mobile-assistant.png", "Flutter Serviqo Assistant with text and voice entry controls."]],
+    "sections": [["4.5.35", "Mobile Worker Recommendations and Assistant", "The recommendations screen helps customers review workers who match a job. The assistant offers another way to ask about services and prepare requests. Figure 4.33 shows the recommendation and assistant interfaces with local sample data."]]
+  },
+  {
+    "figure": 34, "caption": "Mobile finance screens: (a) payment history and (b) withdrawal request",
+    "layout": "pair",
+    "images": [["fig-4-34a-mobile-payment-history.png", "Flutter customer payment history showing a sandbox fixture."], ["fig-4-34b-mobile-withdrawal.png", "Flutter worker withdrawal form with a sample available balance and destination choices."]],
+    "sections": [["4.5.36", "Mobile Payment History and Withdrawals", "Customers can review recorded payments in the payment history. Workers can request a withdrawal using the available balance and choose a destination. Figure 4.34 uses sample sandbox records to illustrate the interfaces."]]
+  },
+  {
+    "figure": 35, "caption": "Separate administrator sign-in screen on the web",
+    "images": [["fig-4-35-web-admin-login.png", "Serviqo administrator credential screen with the action to continue to verification."]],
+    "sections": [["4.5.37", "Administrator Sign-In", "The web administrator portal has a dedicated sign-in screen. After entering their credentials, the administrator continues to the authenticator-code step. Figure 4.35 shows the credential screen."]]
+  },
+  {
+    "figure": 36, "caption": "Administrator analytics and reporting screen",
+    "images": [["fig-4-36-web-admin-analytics.png", "Administrator Analytics and Reporting page showing available indicators in the local environment."]],
+    "sections": [["4.5.38", "Administrative Analytics and Reporting", "The reporting screen summarises activity and supports administrative review of marketplace indicators. Figure 4.36 shows the reporting interface in the isolated environment."]]
+  },
+  {
+    "figure": 37, "caption": "Mobile navigation screens: (a) public role selection and (b) customer account",
+    "layout": "pair",
+    "images": [["fig-4-37a-mobile-home.png", "Public Flutter entry screen with customer and worker choices."], ["fig-4-37b-mobile-account.png", "Signed-in Flutter account screen with synthetic profile details and links to account activity."]],
+    "sections": [["4.5.39", "Mobile Entry and Customer Account", "The mobile entry screen asks users whether they want to find work or request a service. The signed-in account page shows the customer’s profile information and shortcuts to account activity. Figure 4.37 shows both pages."]]
+  },
+  {
+    "figure": 38, "caption": "Code-based sign-in request on the web",
+    "images": [["fig-4-38-web-code-sign-in.png", "Code sign-in form showing the phone number field and the control for requesting a code."]],
+    "sections": [["4.5.40", "Code-Based Sign-In on the Web", "The alternate web sign-in flow lets a registered customer or worker request a one-time code using their mobile number. Figure 4.38 shows the form before a code is requested."]]
+  },
+  {
+    "figure": 39, "caption": "Mobile identity screens: (a) code sign-in and (b) CNIC submission",
+    "layout": "pair",
+    "images": [["fig-4-39a-mobile-code-sign-in.png", "Flutter phone-based sign-in form before requesting a code."], ["fig-4-39b-mobile-worker-identity.png", "Flutter worker identity submission screen with placeholders for the two sides of a CNIC."]],
+    "sections": [["4.5.41", "Mobile Code Sign-In and Identity Submission", "The mobile app offers code-based sign-in for registered users. Verified phone access and worker identity review are separate parts of the account flow. Workers use the CNIC submission screen to provide the front and back of their identity document. Figure 4.39 shows both screens with empty inputs."]]
+  },
+  {
+    "figure": 40, "caption": "Mobile price and payment details: (a) indicative range and (b) sandbox receipt",
+    "layout": "pair",
+    "images": [["fig-4-40a-mobile-pricing.png", "Flutter service request details scrolled to the pricing advisor and its sample indicative range."], ["fig-4-40b-mobile-receipt.png", "Flutter payment receipt with simulated amount, reference and status."]],
+    "sections": [["4.5.42", "Mobile Pricing Guidance and Receipts", "The pricing advisor presents an indicative price range for a service request. A successful payment has a separate receipt showing the transaction details. Figure 4.40 shows an example estimate and a receipt rendered from sandbox data."]]
+  }
+]

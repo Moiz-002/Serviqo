@@ -91,9 +91,13 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(cookieParser());
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
+const { pushStatus } = require('./services/push');
+
 function healthPayload() {
   const database = mongoose.connection.readyState === 1 ? 'up' : 'down';
-  return { status: database === 'up' ? 'ok' : 'degraded', database, whatsapp: getWhatsAppStatus(), uptime: Math.round(process.uptime()), time: new Date().toISOString() };
+  // push: 'disabled' means Firebase credentials are missing on this server,
+  // so the mobile app cannot register for notifications.
+  return { status: database === 'up' ? 'ok' : 'degraded', database, whatsapp: getWhatsAppStatus(), push: pushStatus(), uptime: Math.round(process.uptime()), time: new Date().toISOString() };
 }
 app.get(['/healthz', '/api/health'], (req, res) => {
   const payload = healthPayload();

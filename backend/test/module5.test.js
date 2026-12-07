@@ -267,3 +267,52 @@ test('customer can message the worker assigned to their job after its status cha
   assert.deepEqual(created.participants, [customerId, workerId]);
   assert.equal(created.job, jobId);
 });
+
+test('customer can message an unverified worker who sent a proposal for their open job', async (t) => {
+  const Bid = require('../models/Bid');
+  const customerId = '66d6a2e5e5d00a507b2b7f31';
+  const workerId = '66d6a2e5e5d00a507b2b7f33';
+  const jobId = '66d6a2e5e5d00a507b2b7f34';
+  t.mock.method(User, 'findById', () => ({
+    select: async () => ({ _id: workerId, role: 'worker', isActive: true, isVerified: false, cnicVerified: false }),
+  }));
+  t.mock.method(Job, 'findById', () => ({
+    select: async () => ({ _id: jobId, customer: customerId, assignedWorker: null, status: 'open' }),
+  }));
+  let bidQuery;
+  t.mock.method(Bid, 'exists', async (query) => { bidQuery = query; return { _id: 'bid' }; });
+  t.mock.method(Conversation, 'findOne', async () => null);
+  t.mock.method(Conversation, 'create', async (data) => ({ ...data, populate: async () => {} }));
+
+  const res = response();
+  await messageController.getOrCreateConversation({
+    body: { participantId: workerId, jobId },
+    user: { _id: customerId, role: 'customer' },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(String(bidQuery.worker), workerId);
+  assert.deepEqual(bidQuery.status.$in, ['pending', 'countered', 'accepted']);
+});
+
+test('customer cannot message a worker who never bid on their job', async (t) => {
+  const Bid = require('../models/Bid');
+  const customerId = '66d6a2e5e5d00a507b2b7f41';
+  const workerId = '66d6a2e5e5d00a507b2b7f43';
+  const jobId = '66d6a2e5e5d00a507b2b7f44';
+  t.mock.method(User, 'findById', () => ({
+    select: async () => ({ _id: workerId, role: 'worker', isActive: true, isVerified: false, cnicVerified: false }),
+  }));
+  t.mock.method(Job, 'findById', () => ({
+    select: async () => ({ _id: jobId, customer: customerId, assignedWorker: null, status: 'open' }),
+  }));
+  t.mock.method(Bid, 'exists', async () => null);
+
+  const res = response();
+  await messageController.getOrCreateConversation({
+    body: { participantId: workerId, jobId },
+    user: { _id: customerId, role: 'customer' },
+  }, res);
+
+  assert.equal(res.statusCode, 403);
+});

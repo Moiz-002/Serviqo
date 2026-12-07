@@ -72,7 +72,7 @@ async function sendPushToUsers(userIds, { title = '', body = '', data = {} } = {
     tokens: [],
     notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 500) },
     data: stringData(data),
-    android: { priority: 'high', notification: { sound: 'default' } },
+    android: { priority: 'high', notification: { sound: 'default', channelId: 'serviqo_default' } },
     apns: { payload: { aps: { sound: 'default' } } },
     ...(process.env.FCM_WEB_APP_URL && {
       webpush: { fcmOptions: { link: process.env.FCM_WEB_APP_URL } },
@@ -144,7 +144,13 @@ async function removeDeviceToken(userId, token) {
   await User.updateOne({ _id: userId }, { $pull: { fcmTokens: { token } } });
 }
 
+// For /api/health: whether this server can send push notifications.
+function pushStatus() {
+  return initializeFirebase() ? 'ready' : 'disabled';
+}
+
 module.exports = {
+  pushStatus,
   initializePush: initializeFirebase,
   sendPushToUsers,
   pushSafely,
