@@ -21,8 +21,13 @@ export function ToastProvider({ children }) {
   const remove = useCallback((id) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
   const push = useCallback((message, type = 'info') => {
     const id = `${Date.now()}-${Math.random()}`;
-    setToasts((current) => [...current.slice(-2), { id, message, type }]);
-    window.setTimeout(() => remove(id), 4500);
+    setToasts((current) => (
+      // Ignore an identical toast that is already showing (bursts of events).
+      current.some((toast) => toast.message === message)
+        ? current
+        : [...current.slice(-2), { id, message, type }]
+    ));
+    window.setTimeout(() => remove(id), 5500);
   }, [remove]);
 
   useEffect(() => {
@@ -32,7 +37,25 @@ export function ToastProvider({ children }) {
       status === 'accepted' ? t('toasts.bidAccepted') : t('toasts.bidDeclined'),
       status === 'accepted' ? 'success' : 'info',
     );
-    const onMessage = () => push(t('toasts.newMessage'), 'info');
+    // No popup for a chat the user is already looking at.
+    const onMessage = ({ conversationId } = {}) => {
+      const { pathname, search } = window.location;
+      if (pathname.endsWith('/messages')) {
+        const open = new URLSearchParams(search).get('conversation');
+        if (!open || !conversationId || open === String(conversationId)) return;
+      }
+      push(t('toasts.newMessage'), 'info');
+    };
+    // Server notifications that no other event already announces, e.g. a
+    // worker's verification documents for admins, job progress, payments.
+    const TOAST_TYPES = new Set([
+      'worker_verification_submitted', 'dispute_raised', 'dispute_update', 'job_progress',
+      'payment_received', 'payout_requested', 'job_invite', 'job_cancelled', 'bid_countered',
+    ]);
+    const onNotification = (notification = {}) => {
+      if (!TOAST_TYPES.has(notification.type)) return;
+      push(notification.message ? `${notification.title}: ${notification.message}` : notification.title, 'info');
+    };
     const onJob = ({ status }) => push(t('toasts.jobStatus', { status: t(`status.${status}`) }), 'info');
     const onVerification = ({ status, reason }) => push(
       status === 'approved'
@@ -45,7 +68,9 @@ export function ToastProvider({ children }) {
     socket.on('message:created', onMessage);
     socket.on('job:status', onJob);
     socket.on('worker:verification', onVerification);
+    socket.on('notification:created', onNotification);
     return () => {
+      socket.off('notification:created', onNotification);
       socket.off('bid:created', onBid);
       socket.off('bid:decision', onDecision);
       socket.off('message:created', onMessage);

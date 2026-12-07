@@ -32,6 +32,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { PageDataSkeleton } from '@/components/ui/LoadingStates';
 import PricingGuidance, { BidGuidanceBadge } from '@/components/pricing/PricingGuidance';
 import PaymentPanel from '@/components/payments/PaymentPanel';
+import JobProgress from '@/components/jobs/JobProgress';
 import DisputeButton from '@/components/disputes/DisputeButton';
 import EditJobButton from '@/components/jobs/EditJobButton';
 import AutoText from '@/components/i18n/AutoText';
@@ -579,6 +580,8 @@ export default function JobDetailPage({ params }) {
           )}
         </div>
       </div>
+
+      <JobProgress jobId={id} job={job} mode="customer" />
 
       <PaymentPanel
         jobId={id}

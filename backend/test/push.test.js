@@ -1,8 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
-const { spawnSync } = require('node:child_process');
-const path = require('node:path');
 
 const User = require('../models/User');
 
@@ -24,10 +22,11 @@ test('push delivery stringifies data and removes invalid registration tokens', a
       sentPayloads.push(payload);
       return {
         successCount: 1,
-        failureCount: 1,
+        failureCount: 2,
         responses: [
           { success: true },
           { success: false, error: { code: 'messaging/registration-token-not-registered' } },
+          { success: false, error: { code: 'messaging/invalid-argument' } },
         ],
       };
     },
@@ -48,7 +47,7 @@ test('push delivery stringifies data and removes invalid registration tokens', a
   t.mock.method(User, 'find', () => ({
     select: async () => [
       { _id: 'user-1', fcmTokens: [{ token: 'active-token' }, { token: 'dead-token' }] },
-      { _id: 'user-2', fcmTokens: [{ token: 'active-token' }] },
+      { _id: 'user-2', fcmTokens: [{ token: 'active-token' }, { token: 'retained-token' }] },
     ],
   }));
   const updates = t.mock.method(User, 'updateMany', async (...args) => args);
@@ -58,8 +57,8 @@ test('push delivery stringifies data and removes invalid registration tokens', a
     data: { type: 'message', count: 3, omitted: null, nested: { id: 4 } },
   });
 
-  assert.deepEqual(result, { sent: 1, failed: 1 });
-  assert.deepEqual(sentPayloads[0].tokens, ['active-token', 'dead-token']);
+  assert.deepEqual(result, { sent: 1, failed: 2 });
+  assert.deepEqual(sentPayloads[0].tokens, ['active-token', 'dead-token', 'retained-token']);
   assert.deepEqual(sentPayloads[0].data, {
     type: 'message',
     count: '3',
@@ -100,36 +99,35 @@ test('device token registration moves tokens between accounts and keeps the late
     _id: { $ne: 'user-id' },
     fcmTokens: { $elemMatch: { token: 'device-token-value-123456' } },
   });
-  assert.equal(updateOne.mock.calls.length, 2);
-  const pushUpdate = updateOne.mock.calls[1].arguments[1].$push.fcmTokens;
-  assert.equal(pushUpdate.$slice, -10);
-  assert.equal(pushUpdate.$each[0].platform, 'ios');
-  assert.equal(pushUpdate.$each[0].token, 'device-token-value-123456');
+  assert.equal(updateOne.mock.calls.length, 1);
+  const [append, limit] = updateOne.mock.calls[0].arguments[1][0].$set.fcmTokens.$slice;
+  const [existing, incoming] = append.$concatArrays;
+  assert.equal(limit, -10);
+  assert.deepEqual(existing.$filter.cond, {
+    $ne: ['$$this.token', { $literal: 'device-token-value-123456' }],
+  });
+  assert.equal(incoming.$literal[0].platform, 'ios');
+  assert.equal(incoming.$literal[0].token, 'device-token-value-123456');
 });
 
-test('push functions are safe no-ops without Firebase credentials', () => {
-  const script = `
-    const assert = require('node:assert/strict');
-    delete process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
-    delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    const warnings = [];
-    console.warn = (message) => warnings.push(message);
-    const push = require('./services/push');
-    (async () => {
-      assert.deepEqual(await push.sendPushToUsers(['user'], { title: 'Hi' }), { sent: 0, failed: 0 });
-      await push.registerDeviceToken('user', 'device-token-value-123456', 'android');
-      await push.removeDeviceToken('user', 'device-token-value-123456');
-      push.pushSafely(['user'], { title: 'Hi' });
-      setImmediate(() => process.exit(warnings.length === 1 ? 0 : 1));
-    })().catch(() => process.exit(2));
-  `;
-  const env = { ...process.env };
-  delete env.FIREBASE_SERVICE_ACCOUNT_BASE64;
-  delete env.GOOGLE_APPLICATION_CREDENTIALS;
-  const result = spawnSync(process.execPath, ['-e', script], {
-    cwd: path.join(__dirname, '..'),
-    env,
-    encoding: 'utf8',
+test('push functions are safe no-ops without Firebase credentials', async (t) => {
+  for (const name of ['FIREBASE_SERVICE_ACCOUNT_BASE64', 'GOOGLE_APPLICATION_CREDENTIALS']) {
+    const value = process.env[name];
+    delete process.env[name];
+    if (value !== undefined) t.after(() => { process.env[name] = value; });
+  }
+  const modulePath = require.resolve('../services/push');
+  const previous = require.cache[modulePath];
+  delete require.cache[modulePath];
+  t.after(() => { require.cache[modulePath] = previous; });
+
+  const warn = t.mock.method(console, 'warn', () => {});
+  const push = require('../services/push');
+  assert.deepEqual(await push.sendPushToUsers(['user'], { title: 'Hi' }), {
+    sent: 0, failed: 0,
   });
-  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.equal(await push.registerDeviceToken('user', 'device-token-value-123456'), false);
+  await push.removeDeviceToken('user', 'device-token-value-123456');
+  push.pushSafely(['user'], { title: 'Hi' });
+  assert.equal(warn.mock.calls.length, 1);
 });

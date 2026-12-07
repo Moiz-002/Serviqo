@@ -55,6 +55,8 @@ const userSchema = new Schema({
   cnicBack: { type: String },
   cnicVerified: { type: Boolean, default: false },
   cnicRejectionReason: { type: String },
+  // When the worker last submitted identity documents (admin review queue order).
+  cnicSubmittedAt: { type: Date },
   responseTime: { type: String },
   rating: { type: Number, default: 0 },
   totalReviews: { type: Number, default: 0 },

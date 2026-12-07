@@ -467,3 +467,8 @@ app.include_router(assistant_router)
 from .translate import router as translate_router  # noqa: E402
 
 app.include_router(translate_router)
+
+# Voice-assisted worker registration (spoken answer -> form value).
+from .registration import router as registration_router  # noqa: E402
+
+app.include_router(registration_router)

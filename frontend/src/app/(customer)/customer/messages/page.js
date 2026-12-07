@@ -9,6 +9,8 @@ import {
   Mic,
   Square,
   MapPin,
+  Plus,
+  Trash2,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -40,11 +42,17 @@ export default function MessagesPage() {
   const mediaRecorderRef = useRef(null);
   const recChunksRef = useRef([]);
   const recTimerRef = useRef(null);
+  const recSecondsRef = useRef(0);
+  const recCancelledRef = useRef(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const attachRef = useRef(null);
+  const scrollRef = useRef(null);
+  const scrollModeRef = useRef('auto');
+  const activeConvIdRef = useRef(null);
   const [showMobileList, setShowMobileMobileList] = useState(true);
   const [myUserId, setMyUserId] = useState(null);
   const [typingState, setTypingState] = useState(null);
-  const messagesEndRef = useRef(null);
-  const typingTimeoutRef = useRef(null);
+    const typingTimeoutRef = useRef(null);
   const typingResetRef = useRef(null);
   const typingConversationRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -109,7 +117,8 @@ export default function MessagesPage() {
         String(conversation._id) === String(conversationId)
           ? {
             ...conversation,
-            lastMessage: incoming.text || (incoming.imageUrl ? t('chat.photo') : ''),
+            lastMessage: incoming.text
+              || (incoming.imageUrl ? t('chat.photo') : incoming.audioUrl ? t('chat.voiceMessage') : incoming.location ? t('chat.location') : ''),
             lastMessageAt: incoming.createdAt || new Date().toISOString(),
             unreadCount: String(conversationId) === String(activeConv._id)
               ? 0
@@ -118,21 +127,22 @@ export default function MessagesPage() {
           : conversation
       )));
       if (String(conversationId) !== String(activeConv._id)) return;
+      scrollModeRef.current = 'smooth';
       setMessages((current) => (
         current.some((item) => item._id === incoming._id) ? current : [...current, incoming]
       ));
-      socket.emit('message:delivered', {
+      // The chat is open, so the message is read; no need to refetch the thread.
+      socket.emit('message:read', {
         conversationId,
         messageIds: [incoming._id],
       });
-      api.getMessages(activeConv._id)
-        .then((data) => setMessages(data.messages || []))
-        .catch((err) => showToast(err.message || t('chat.readFailed'), 'error'));
     };
     const onMessageSent = ({ conversationId, message: outgoing }) => {
       if (String(conversationId) !== String(activeConv._id)) return;
       setMessages((current) => (
-        current.some((item) => item._id === outgoing._id) ? current : [...current, outgoing]
+        current.some((item) => item._id === outgoing._id || (item.pending && item.text === outgoing.text))
+          ? current
+          : [...current, outgoing]
       ));
     };
     const onMessageStatus = ({ conversationId, messageIds, status }) => {
@@ -182,6 +192,7 @@ export default function MessagesPage() {
     api.getMessages(activeConv._id)
       .then((data) => {
         if (cancelled) return;
+        scrollModeRef.current = 'auto';
         setMessages(data.messages || []);
         setConversations((current) => current.map((conversation) => (
           String(conversation._id) === String(activeConv._id)
@@ -201,8 +212,35 @@ export default function MessagesPage() {
   }, [activeConv, showToast]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const pane = scrollRef.current;
+    if (!pane) return;
+    pane.scrollTo({ top: pane.scrollHeight, behavior: scrollModeRef.current });
+    scrollModeRef.current = 'smooth';
   }, [messages]);
+
+  useEffect(() => { activeConvIdRef.current = activeConv?._id || null; }, [activeConv]);
+
+  // Attachment menu: close on outside click or Escape.
+  useEffect(() => {
+    if (!attachOpen) return undefined;
+    const onDown = (event) => {
+      if (!attachRef.current?.contains(event.target)) setAttachOpen(false);
+    };
+    const onKey = (event) => { if (event.key === 'Escape') setAttachOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [attachOpen]);
+
+  // Stop any recording when leaving the page.
+  useEffect(() => () => {
+    recCancelledRef.current = true;
+    if (recTimerRef.current) clearInterval(recTimerRef.current);
+    try { mediaRecorderRef.current?.stop(); } catch (_) { /* ignore */ }
+  }, []);
 
   useEffect(() => () => {
     if (selectedImage?.previewUrl) URL.revokeObjectURL(selectedImage.previewUrl);
@@ -222,6 +260,7 @@ export default function MessagesPage() {
       deliveryStatus: 'sent',
       pending: true,
     };
+    scrollModeRef.current = 'smooth';
     setMessages((current) => [...current, optimisticMessage]);
     setMessage('');
     setIsSending(true);
@@ -280,6 +319,7 @@ export default function MessagesPage() {
   const sendAttachment = async (body, previewText) => {
     if (!activeConv || isSending) return;
     setIsSending(true);
+    scrollModeRef.current = 'smooth';
     try {
       const data = await api.sendMessage(activeConv._id, body);
       const outgoing = data.message;
@@ -298,42 +338,74 @@ export default function MessagesPage() {
   };
 
   const startRecording = async () => {
+    setAttachOpen(false);
+    if (isRecording || isSending) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast(t('chat.micDenied'), 'error');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
+      const conversationId = activeConvIdRef.current;
       recChunksRef.current = [];
+      recSecondsRef.current = 0;
+      recCancelledRef.current = false;
       recorder.ondataavailable = (e) => { if (e.data.size) recChunksRef.current.push(e.data); };
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
         if (recTimerRef.current) clearInterval(recTimerRef.current);
-        const seconds = recSeconds;
+        recTimerRef.current = null;
+        // Read the duration from the ref: state here would be stale.
+        const seconds = recSecondsRef.current;
         setIsRecording(false);
         setRecSeconds(0);
+        if (recCancelledRef.current || conversationId !== activeConvIdRef.current) return;
         const blob = new Blob(recChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         if (blob.size < 1200) return;
         const form = new FormData();
         form.append('audio', blob, 'voice.webm');
         form.append('audioDuration', String(seconds));
-        await sendAttachment(form, t('chat.voiceMessage') || 'Voice message');
+        await sendAttachment(form, t('chat.voiceMessage'));
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecording(true);
       setRecSeconds(0);
-      recTimerRef.current = setInterval(() => setRecSeconds((s) => {
-        if (s >= 120) { stopRecording(); return s; }
-        return s + 1;
-      }), 1000);
+      recTimerRef.current = setInterval(() => {
+        recSecondsRef.current += 1;
+        setRecSeconds(recSecondsRef.current);
+        if (recSecondsRef.current >= 120) stopRecording();
+      }, 1000);
     } catch (err) {
-      showToast(t('chat.micDenied') || 'Allow microphone access to record a voice message.', 'error');
+      showToast(t('chat.micDenied'), 'error');
     }
   };
 
   const stopRecording = () => {
-    try { mediaRecorderRef.current?.stop(); } catch (_) { /* ignore */ }
+    try {
+      if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
+    } catch (_) { /* ignore */ }
+  };
+
+  const cancelRecording = () => {
+    recCancelledRef.current = true;
+    stopRecording();
+  };
+
+  const handleAttach = (id) => {
+    if (id === 'photo') pickPhoto();
+    else if (id === 'voice') startRecording();
+    else if (id === 'location') shareLocation();
+  };
+
+  const pickPhoto = () => {
+    setAttachOpen(false);
+    imageInputRef.current?.click();
   };
 
   const shareLocation = () => {
+    setAttachOpen(false);
     if (!navigator.geolocation) {
       showToast(t('chat.noGeo') || 'Location is not available on this device.', 'error');
       return;
@@ -341,7 +413,7 @@ export default function MessagesPage() {
     navigator.geolocation.getCurrentPosition(
       (pos) => sendAttachment(
         { lat: pos.coords.latitude, lng: pos.coords.longitude },
-        t('chat.location') || 'Location'),
+        t('chat.location')),
       () => showToast(t('chat.geoDenied') || 'Allow location access to share your location.', 'error'),
       { enableHighAccuracy: true, timeout: 10000 },
     );
@@ -422,6 +494,7 @@ export default function MessagesPage() {
             const lastMsg = conv.lastMessage;
             return (
               <button
+                type="button"
                 key={conv._id}
                 onClick={() => {
                   if (activeConv?._id !== conv._id) setIsMessagesLoading(true);
@@ -480,6 +553,7 @@ export default function MessagesPage() {
         <div className="p-4 md:p-6 border-b border-neutral-100 flex items-center justify-between bg-white/50 backdrop-blur-sm sticky top-0 z-10">
           <div className="flex items-center gap-4">
             <button
+              type="button"
               onClick={() => setShowMobileMobileList(true)}
               className="md:hidden p-2 hover:bg-neutral-100 rounded-xl transition-colors"
               aria-label={t('chat.backToList')}
@@ -514,7 +588,7 @@ export default function MessagesPage() {
         </div>
 
         {/* Messages Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-neutral-50/30">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6 bg-neutral-50/30">
           {isMessagesLoading ? (
             <div className="space-y-5 py-6" role="status" aria-label={t('common.loading')}>
               <SkeletonBlock className="h-12 w-3/5 max-w-md rounded-2xl" />
@@ -582,7 +656,6 @@ export default function MessagesPage() {
               </div>
             );
           })}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Chat Input */}
@@ -604,63 +677,105 @@ export default function MessagesPage() {
               </button>
             </div>
           )}
-          <div className="flex items-end gap-2 max-w-5xl mx-auto sm:gap-4">
-            <div className="flex items-center gap-0.5 mb-1 shrink-0">
-              <input
-                ref={imageInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleImageSelection}
-                className="hidden"
-                aria-label={t('chat.attachPhoto')}
-              />
+          {isRecording ? (
+            <div className="mx-auto flex max-w-5xl items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-3 py-2" role="status" aria-live="polite">
+              <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
+              <span className="font-latin flex-1 text-sm font-bold text-red-700">
+                {t('chat.recording')} {Math.floor(recSeconds / 60)}:{String(recSeconds % 60).padStart(2, '0')}
+              </span>
               <button
                 type="button"
-                onClick={() => imageInputRef.current?.click()}
-                className="rounded-xl p-2 text-text-tertiary transition-colors hover:text-primary"
-                aria-label={t('chat.attachPhoto')}
+                onClick={cancelRecording}
+                className="flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-red-700 hover:bg-red-100"
               >
-                <ImageIcon className="h-5 w-5" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('chat.cancel')}
               </button>
               <button
                 type="button"
-                onClick={isRecording ? stopRecording : startRecording}
-                className={`rounded-xl p-2 transition-colors ${isRecording ? 'text-red-600 animate-pulse' : 'text-text-tertiary hover:text-primary'}`}
-                aria-label={isRecording ? (t('chat.stopRecording') || 'Stop recording') : (t('chat.recordVoice') || 'Record voice message')}
+                onClick={stopRecording}
+                className="flex h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover"
               >
-                {isRecording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-              </button>
-              <button
-                type="button"
-                onClick={shareLocation}
-                className="rounded-xl p-2 text-text-tertiary transition-colors hover:text-primary"
-                aria-label={t('chat.shareLocation') || 'Share location'}
-              >
-                <MapPin className="h-5 w-5" />
+                <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('chat.sendVoice')}
               </button>
             </div>
-            
-            <div className="flex-1 bg-neutral-50 border border-border rounded-2xl px-4 py-3 flex items-center gap-3 focus-within:border-primary transition-all">
+          ) : (
+          <div className="mx-auto flex max-w-5xl items-end gap-2 sm:gap-3">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleImageSelection}
+              className="hidden"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+            <div ref={attachRef} className="relative mb-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setAttachOpen((open) => !open)}
+                disabled={!activeConv}
+                aria-haspopup="menu"
+                aria-expanded={attachOpen}
+                aria-label={t('chat.attach')}
+                title={t('chat.attach')}
+                className={`flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors disabled:opacity-50 ${attachOpen ? 'border-primary bg-primary-subtle text-primary' : 'border-border bg-white text-text-secondary hover:border-primary hover:text-primary'}`}
+              >
+                <Plus className={`h-5 w-5 transition-transform duration-150 ${attachOpen ? 'rotate-45' : ''}`} aria-hidden="true" />
+              </button>
+              {attachOpen && (
+                <div role="menu" className="absolute bottom-full start-0 z-20 mb-2 w-60 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-xl">
+                  {[
+                    { id: 'photo', icon: ImageIcon, label: t('chat.attachPhoto'), hint: t('chat.attachPhotoHint') },
+                    { id: 'voice', icon: Mic, label: t('chat.recordVoice'), hint: t('chat.recordVoiceHint') },
+                    { id: 'location', icon: MapPin, label: t('chat.shareLocation'), hint: t('chat.shareLocationHint') },
+                  ].map(({ id, icon: Icon, label, hint }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleAttach(id)}
+                      disabled={isSending}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-neutral-50 disabled:opacity-50"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold text-text-primary">{label}</span>
+                        <span className="block text-xs text-text-tertiary">{hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex min-h-12 flex-1 items-center rounded-2xl border border-border bg-neutral-50 px-4 transition-colors focus-within:border-primary">
               <input
                 type="text"
                 value={message}
                 onChange={handleMessageChange}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); }
+                }}
                 placeholder={t('chat.typeMessage')}
                 aria-label={t('chat.typeMessage')}
-                className="flex-1 bg-transparent border-none outline-none text-sm font-medium text-text-primary placeholder:text-text-tertiary"
+                disabled={!activeConv}
+                className="w-full bg-transparent py-3 text-sm font-medium text-text-primary outline-none placeholder:text-text-tertiary"
               />
             </div>
 
             <button
+              type="button"
               onClick={handleSend}
               disabled={(!message.trim() && !selectedImage) || isSending}
               aria-label={t('chat.send')}
-              className="mb-1 p-3.5 bg-primary text-white rounded-2xl shadow-lg shadow-primary/20 hover:bg-primary-hover active:scale-95 transition-all disabled:opacity-50"
+              className="mb-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary-hover active:scale-95 disabled:opacity-50"
             >
-              <Send className="w-5 h-5 rtl:-scale-x-100" />
+              <Send className="h-5 w-5 rtl:-scale-x-100" />
             </button>
           </div>
+          )}
         </div>
       </Card>
       {previewImage && (

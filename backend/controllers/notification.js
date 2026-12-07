@@ -61,11 +61,14 @@ async function registerNotificationDevice(req, res) {
   if (!validateDeviceToken(token)) {
     return res.status(400).json({ error: 'Device token must be a string between 20 and 4,096 characters' });
   }
-  await registerDeviceToken(
+  const registered = await registerDeviceToken(
     req.user._id,
     token,
     DEVICE_PLATFORMS.has(platform) ? platform : 'android',
   );
+  if (!registered) {
+    return res.status(503).json({ error: 'Push notifications are unavailable' });
+  }
   return res.json({ message: 'Device token registered' });
 }
 

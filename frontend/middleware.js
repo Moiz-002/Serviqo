@@ -16,11 +16,30 @@ function getRequiredRole(pathname) {
   return null;
 }
 
+const AUTH_PAGES = [
+  '/login',
+  '/signup',
+  '/verify',
+  '/forgot-password',
+  '/reset-password',
+  '/login-otp',
+  '/admin/login',
+];
+
+// Signed-in pages and auth pages depend on the session cookie, so neither the
+// browser (back button after logout), Vercel's edge nor any proxy may reuse
+// them for another session. Redirects decided from the cookie likewise.
+function noStore(response) {
+  response.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate');
+  response.headers.set('Vary', 'Cookie');
+  return response;
+}
+
 function redirectToLogin(request, role, pathname) {
   const loginPath = role === 'admin' ? '/admin/login' : `/login?role=${role}`;
   const response = NextResponse.redirect(new URL(loginPath, request.url));
   response.cookies.set('intendedUrl', pathname, { maxAge: 60 * 60, path: '/' });
-  return response;
+  return noStore(response);
 }
 
 export function middleware(request) {
@@ -56,24 +75,14 @@ export function middleware(request) {
 
   if (validSession) {
     // Authenticated users shouldn't see auth pages
-    const authPages = [
-      '/login',
-      '/signup',
-      '/verify',
-      '/forgot-password',
-      '/reset-password',
-      '/login-otp',
-      '/admin/login',
-    ];
-    
-    if (authPages.includes(pathname)) {
+    if (AUTH_PAGES.includes(pathname)) {
       const dashboard =
         userRole === 'admin' 
           ? '/admin/dashboard' 
           : userRole === 'worker' 
             ? '/worker/dashboard' 
             : '/customer/dashboard';
-      return NextResponse.redirect(new URL(dashboard, request.url));
+      return noStore(NextResponse.redirect(new URL(dashboard, request.url)));
     }
 
     if (requiredRole && userRole !== requiredRole) {
@@ -82,10 +91,13 @@ export function middleware(request) {
         : userRole === 'worker'
           ? '/worker/dashboard'
           : '/customer/dashboard';
-      return NextResponse.redirect(new URL(dashboard, request.url));
+      return noStore(NextResponse.redirect(new URL(dashboard, request.url)));
     }
   }
 
+  if (requiredRole || AUTH_PAGES.includes(pathname) || pathname.startsWith('/receipts/')) {
+    return noStore(NextResponse.next());
+  }
   return NextResponse.next();
 }
 

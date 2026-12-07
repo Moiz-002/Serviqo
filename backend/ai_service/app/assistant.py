@@ -62,8 +62,19 @@ def transcription_model() -> str:
     return os.getenv("GEMINI_TRANSCRIBE_MODEL") or _core().GEMINI_MODEL
 
 
+# Fast TTS models first: gemini-2.5-flash-preview-tts took ~30 s (and often
+# failed) for one Urdu sentence, which timed the backend out; the 3.8 TTS
+# models answer in ~6 s. An explicit GEMINI_TTS_MODEL is tried first.
+DEFAULT_TTS_MODELS = ("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts")
+
+
+def tts_models() -> list[str]:
+    configured = [m.strip() for m in os.getenv("GEMINI_TTS_MODEL", "").split(",") if m.strip()]
+    return list(dict.fromkeys([*configured, *DEFAULT_TTS_MODELS]))
+
+
 def tts_model() -> str:
-    return os.getenv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+    return tts_models()[0]
 
 
 # Distinct, natural Gemini prebuilt voices per persona. "Kore" is a clear female
@@ -374,41 +385,48 @@ def build_speech(request: SpeakRequest, client: Any = None) -> SpeakResponse:
 
     core = _core()
     gemini = client or core._client()
-    model = tts_model()
-    # Pronunciation guidance matters a lot for Urdu: without it the model can
-    # drift toward Hindi or Arabic phonetics. Nudge it to natural Pakistani Urdu.
-    if request.language == "ur":
-        style = (
-            "as a warm, natural native Urdu speaker from Pakistan, using correct Pakistani Urdu "
-            "pronunciation and intonation — not Hindi and not Arabic. Speak clearly and conversationally"
-        )
-    else:
-        style = "in a clear, friendly, natural tone"
-    try:
-        response = gemini.models.generate_content(
-            model=model,
-            contents=f"Read this aloud {style}: {request.text}",
-            config=types.GenerateContentConfig(
-                response_modalities=["AUDIO"],
-                speech_config=types.SpeechConfig(
-                    voice_config=types.VoiceConfig(
-                        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=tts_voice(request.voice)),
-                    ),
-                ),
+    # Only the reply itself is sent. Style instructions placed in the text
+    # ("Read this aloud as a warm Urdu speaker: ...") were sometimes spoken
+    # aloud by the TTS models, so none are added. Urdu script in, natural
+    # Pakistani Urdu out (verified by transcribing the generated audio).
+    text = request.text.strip()
+    config = types.GenerateContentConfig(
+        response_modalities=["AUDIO"],
+        speech_config=types.SpeechConfig(
+            voice_config=types.VoiceConfig(
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=tts_voice(request.voice)),
             ),
-        )
-        part = response.candidates[0].content.parts[0]
-        inline = part.inline_data
-        if not inline or not inline.data:
-            raise ValueError("Gemini returned no audio")
-    except HTTPException:
-        raise
-    except (ValueError, IndexError, AttributeError, TypeError) as error:
-        logger.warning("Gemini returned no speech audio (%s)", type(error).__name__)
-        raise HTTPException(status_code=502, detail="Speech synthesis returned no audio") from error
-    except Exception as error:
-        logger.error("Gemini speech synthesis failed (%s)", type(error).__name__)
-        raise HTTPException(status_code=core._upstream_status(error), detail="Speech synthesis failed; please retry") from error
+        ),
+    )
+    inline = None
+    last_error: Exception | None = None
+    # Try each TTS model in turn so one slow or retired model cannot take
+    # spoken replies down.
+    for model in tts_models():
+        try:
+            response = gemini.models.generate_content(
+                model=model,
+                contents=text,
+                config=config,
+            )
+            part = response.candidates[0].content.parts[0]
+            inline = part.inline_data
+            if not inline or not inline.data:
+                raise ValueError("Gemini returned no audio")
+            break
+        except HTTPException:
+            raise
+        except Exception as error:  # noqa: BLE001 - try the next model
+            last_error = error
+            inline = None
+            logger.warning("Gemini speech synthesis failed on %s (%s)", model, type(error).__name__)
+    if inline is None:
+        if isinstance(last_error, (ValueError, IndexError, AttributeError, TypeError)):
+            raise HTTPException(status_code=502, detail="Speech synthesis returned no audio") from last_error
+        raise HTTPException(
+            status_code=core._upstream_status(last_error) if last_error else 502,
+            detail="Speech synthesis failed; please retry",
+        ) from last_error
 
     data = inline.data if isinstance(inline.data, bytes) else base64.b64decode(inline.data)
     mime = (inline.mime_type or "").lower()

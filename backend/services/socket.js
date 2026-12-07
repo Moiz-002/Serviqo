@@ -5,7 +5,7 @@ const { resolveSessionUser, SessionUserError } = require('../middlewares/auth');
 const Job = require('../models/Job');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
-const { configureRealtime, emitToUser } = require('./realtime');
+const { configureRealtime, emitToUser, clearMessageNotifications } = require('./realtime');
 
 function getHandshakeToken(socket) {
   const authToken = socket.handshake.auth?.token;
@@ -120,6 +120,38 @@ function configureSocketServer(httpServer, corsOrigin) {
         emitToMessageSenders(deliveredMessages, conversationId, 'delivered');
       } catch {
         socket.emit('conversation:error', { error: 'Unable to update message delivery status' });
+      }
+    });
+
+    // The open chat marks a just-received message read without refetching
+    // the whole thread.
+    socket.on('message:read', async ({ conversationId, messageIds } = {}) => {
+      if (
+        typeof conversationId !== 'string'
+        || !Array.isArray(messageIds)
+        || messageIds.length === 0
+        || messageIds.length > 100
+        || messageIds.some((messageId) => !mongoose.Types.ObjectId.isValid(messageId))
+      ) return;
+      try {
+        const conversation = await Conversation.exists({
+          _id: conversationId,
+          participants: socket.user._id,
+        });
+        if (!conversation) return;
+        const filter = {
+          _id: { $in: messageIds },
+          conversation: conversationId,
+          sender: { $ne: socket.user._id },
+          isRead: { $ne: true },
+        };
+        const readMessages = await Message.find(filter).select('_id sender');
+        if (!readMessages.length) return;
+        await Message.updateMany(filter, { $set: { isRead: true, deliveryStatus: 'read' } });
+        emitToMessageSenders(readMessages, conversationId, 'read');
+        await clearMessageNotifications(socket.user._id, conversationId);
+      } catch {
+        socket.emit('conversation:error', { error: 'Unable to update message read status' });
       }
     });
   });

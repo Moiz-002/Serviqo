@@ -210,7 +210,7 @@ async function uploadCnic(req, res) {
   if (updates.cnicFront && user.cnicFront) await deleteFromCloudinary(user.cnicFront);
   if (updates.cnicBack && user.cnicBack) await deleteFromCloudinary(user.cnicBack);
 
-  Object.assign(user, updates, { cnicVerified: false });
+  Object.assign(user, updates, { cnicVerified: false, cnicSubmittedAt: new Date() });
   user.cnicRejectionReason = undefined;
   await user.save();
 
@@ -220,8 +220,8 @@ async function uploadCnic(req, res) {
     await notifyAdmins({
       type: 'worker_verification_submitted',
       title: 'Worker verification submitted',
-      message: `${user.name} submitted identity documents for verification.`,
-      href: '/admin/verification',
+      message: `${user.name}${user.serviceCategory ? ` (${user.serviceCategory})` : ''} submitted identity documents for verification.`,
+      href: `/admin/verification?worker=${user._id}`,
     });
   }
 

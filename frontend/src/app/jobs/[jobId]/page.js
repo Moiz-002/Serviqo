@@ -10,6 +10,7 @@ import SiteHeader from '@/components/site/SiteHeader';
 import SiteFooter from '@/components/site/SiteFooter';
 import Button from '@/components/ui/Button';
 import BidForm from '@/components/worker/BidForm';
+import JobProgress from '@/components/jobs/JobProgress';
 import ListenButton from '@/components/a11y/ListenButton';
 import { CategoryIcon } from '@/config/job-category-icons';
 import AutoText from '@/components/i18n/AutoText';
@@ -34,6 +35,22 @@ export default function PublicJobDetailPage() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, reloadKey]);
+
+  // The hired worker loads the private job (with progress) to update it.
+  const [hiredJob, setHiredJob] = useState(null);
+  const jobOpen = job?.status === 'open';
+  useEffect(() => {
+    if (!jobId || !job || jobOpen || user?.role !== 'worker') return undefined;
+    let cancelled = false;
+    api.getJobById(jobId)
+      .then((data) => {
+        const full = data.job || data;
+        const workerId = full?.assignedWorker?._id || full?.assignedWorker;
+        if (!cancelled && String(workerId) === String(user._id)) setHiredJob(full);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [jobId, job, jobOpen, user]);
 
   const intendedUrl = encodeURIComponent(`/jobs/${jobId}`);
   const back = (
@@ -138,11 +155,17 @@ export default function PublicJobDetailPage() {
             </div>
           </article>
 
-          <aside className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-7 lg:sticky lg:top-28" aria-labelledby="offer-h">
-            <h2 id="offer-h" className="t-heading-md">{t('jobs.detail.sendOffer')}</h2>
-            <p className="t-body-sm mt-1 text-neutral-600">{t('jobs.detail.offersReceived', { count: job.totalBids || 0 })}</p>
-            <div className="mt-5">
-              {!open ? (
+          <aside className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-7 lg:sticky lg:top-28" aria-labelledby={hiredJob ? undefined : 'offer-h'}>
+            {!hiredJob && (
+              <>
+                <h2 id="offer-h" className="t-heading-md">{t('jobs.detail.sendOffer')}</h2>
+                <p className="t-body-sm mt-1 text-neutral-600">{t('jobs.detail.offersReceived', { count: job.totalBids || 0 })}</p>
+              </>
+            )}
+            <div className={hiredJob ? '' : 'mt-5'}>
+              {!open && hiredJob ? (
+                <JobProgress jobId={jobId} job={hiredJob} mode="worker" className="border-0 p-0 shadow-none md:p-0" />
+              ) : !open ? (
                 <p className="rounded-2xl bg-neutral-50 p-4 text-neutral-700">{t('jobs.detail.closed')}</p>
               ) : !authChecked ? (
                 <div className="rr-skeleton h-40 rounded-2xl" />

@@ -189,3 +189,21 @@ def test_health_reports_gemini_configuration(monkeypatch):
     body = TestClient(core.app).get("/healthz").json()
     assert body["status"] == "ok"
     assert body["gemini"] == "missing"
+
+
+def test_speech_sends_only_the_text_never_instructions():
+    """Instructions in the TTS input get read aloud, so only the text is sent."""
+    import base64 as _b64
+    from types import SimpleNamespace
+    from backend.ai_service.app import assistant as _a
+
+    sent = []
+
+    class Models:
+        def generate_content(self, **kwargs):
+            sent.append(kwargs["contents"])
+            data = SimpleNamespace(data=_b64.b64encode(b"\x00\x00" * 10).decode(), mime_type="audio/L16;rate=24000")
+            return SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[SimpleNamespace(inline_data=data)]))])
+
+    _a.build_speech(_a.SpeakRequest(text="  آپ کس شہر میں کام کرتے ہیں؟ ", language="ur"), SimpleNamespace(models=Models()))
+    assert sent == ["آپ کس شہر میں کام کرتے ہیں؟"]

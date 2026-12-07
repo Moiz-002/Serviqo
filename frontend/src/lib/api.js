@@ -55,6 +55,8 @@ async function request(path, { headers: extraHeaders, body, retryTransient = fal
     try {
       const res = await fetch(`${BASE}${path}`, {
         credentials: 'include',
+        // API data is per-user and changes often: never answer from the HTTP cache.
+        cache: 'no-store',
         headers,
         body,
         ...rest,
@@ -153,6 +155,7 @@ export const submitRecommendationFeedback = (jobId, body) => request(`/jobs/${jo
 export const updateJob = (id, body) => request(`/jobs/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const deleteJob = (id) => request(`/jobs/${id}`, { method: 'DELETE' });
 export const completeJob = (id) => request(`/jobs/${id}/complete`, { method: 'PATCH' });
+export const updateJobProgress = (id, body) => request(`/jobs/${id}/progress`, { method: 'PATCH', body: JSON.stringify(body) });
 export const getPriceEstimate = (body) => request('/pricing/estimate', {
   method: 'POST',
   body: JSON.stringify(body),
@@ -174,7 +177,11 @@ export const confirmAssistantAction = (body) => request('/assistant/confirm', {
 });
 export const getAssistantConfig = () => request('/assistant/config');
 export const transcribeAssistantAudio = (formData) => request('/assistant/transcribe', { method: 'POST', body: formData });
-export const speakAssistantText = (body) => request('/assistant/speak', { method: 'POST', body: JSON.stringify(body) });
+export const speakAssistantText = (body, signal) => request('/assistant/speak', { method: 'POST', body: JSON.stringify(body), signal });
+// Voice-assisted worker registration (public: used before sign-in).
+export const voiceRegSpeak = (body, signal) => request('/voice-registration/speak', { method: 'POST', body: JSON.stringify(body), signal });
+export const voiceRegTranscribe = (formData) => request('/voice-registration/transcribe', { method: 'POST', body: formData });
+export const voiceRegExtract = (body) => request('/voice-registration/extract', { method: 'POST', body: JSON.stringify(body) });
 export const getAssistantConversation = (conversationId) => request(`/assistant/conversations/${conversationId}`);
 export const deleteAssistantConversation = (conversationId) => request(`/assistant/conversations/${conversationId}`, { method: 'DELETE' });
 
@@ -220,11 +227,12 @@ export const rejectVerification = (userId, body) => request(`/admin/verification
 export const getAdminDisputes = () => request('/admin/disputes?limit=200');
 export const resolveDispute = (disputeId, body) => request(`/admin/disputes/${disputeId}/resolve`, { method: 'PUT', body: JSON.stringify(body) });
 
-// Payments (Module 6, simulated: no real money moves)
+// Payments (Module 6, Safepay hosted checkout)
 export const getCommissionRules = () => request('/payments/rules');
 export const getPaymentQuote = (jobId) => request(`/payments/jobs/${jobId}/quote`);
 // Charges the accepted bid on a simulated gateway; returns the receipt.
-export const payForJob = (jobId, body) => request(`/payments/jobs/${jobId}`, { method: 'POST', body: JSON.stringify(body) });
+export const startPayment = (jobId, body = { client: 'web' }) => request(`/payments/jobs/${jobId}`, { method: 'POST', body: JSON.stringify(body) });
+export const getPaymentStatus = (paymentId) => request(`/payments/${paymentId}/status`);
 export const getMyPayments = () => request('/payments/mine');
 export const getPayment = (paymentId) => request(`/payments/${paymentId}`);
 export const getAdminPayments = (params = '') => request(`/payments${params ? `?${params}` : ''}`);
@@ -275,3 +283,14 @@ export const getImageUrl = (path) => {
 
   return path;
 };
+
+/**
+ * Full page navigation after signing in or out. A client-side push would keep
+ * Next's router cache (which may hold a prefetched "redirect to login" for
+ * the dashboard, or the previous user's pages) and the realtime socket that
+ * was opened for the previous session.
+ */
+export function navigateAfterAuth(path) {
+  if (typeof window === 'undefined') return;
+  window.location.assign(path);
+}

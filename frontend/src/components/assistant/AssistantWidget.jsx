@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bot, Check, Loader2, Mic, MessageSquare, RotateCcw, Send, Square, Volume2, X } from 'lucide-react';
+import { Bot, Check, ChevronLeft, Loader2, Mic, MessageSquare, Minus, RotateCcw, Send, Square, Volume2, X } from 'lucide-react';
 import * as api from '@/lib/api';
+import { speak as playSpeech, stopSpeech, toggleSpeech, speechLanguage, useSpeechState } from '@/lib/speech';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import AutoText from '@/components/i18n/AutoText';
 
@@ -15,6 +16,7 @@ const STORAGE_KEY = 'serviqo_assistant_conversation';
 const MAX_RECORDING_MS = 45_000;
 const RECORDING_TYPES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
 
+
 const TEXT = {
   en: {
     title: 'Serviqo Assistant',
@@ -22,6 +24,14 @@ const TEXT = {
     intro: 'Ask me to find a service, prepare a job request, check your jobs or bids, or explain how Serviqo works.',
     placeholder: 'Ask Serviqo…',
     listen: 'Listen',
+    loadingVoice: 'Loading voice…',
+    minimize: 'Minimise assistant',
+    minimizeShort: 'Minimise',
+    hide: 'Hide assistant button',
+    show: 'Show Serviqo assistant',
+    stopListening: 'Stop',
+    tooMany: 'Too many requests. Please wait a moment and try again.',
+    speechFailed: 'Could not play the voice reply. Please try again.',
     confirmTitle: 'Review before submitting',
     confirm: 'Confirm',
     cancel: 'Cancel',
@@ -53,6 +63,14 @@ const TEXT = {
     intro: 'سروس تلاش کرنے، کام کی درخواست تیار کرنے، اپنے کام یا بولیاں دیکھنے یا Serviqo سمجھنے کے لیے مجھ سے پوچھیں۔',
     placeholder: 'اپنا سوال لکھیں…',
     listen: 'سنیں',
+    loadingVoice: 'آواز تیار ہو رہی ہے…',
+    minimize: 'اسسٹنٹ چھوٹا کریں',
+    minimizeShort: 'چھوٹا کریں',
+    hide: 'اسسٹنٹ کا بٹن چھپائیں',
+    show: 'Serviqo اسسٹنٹ دکھائیں',
+    stopListening: 'روکیں',
+    tooMany: 'بہت زیادہ درخواستیں۔ تھوڑی دیر انتظار کر کے دوبارہ کوشش کریں۔',
+    speechFailed: 'آواز میں جواب نہیں چل سکا۔ دوبارہ کوشش کریں۔',
     confirmTitle: 'جمع کرانے سے پہلے جائزہ لیں',
     confirm: 'تصدیق کریں',
     cancel: 'منسوخ',
@@ -79,6 +97,69 @@ const TEXT = {
     fields: { title: 'عنوان', category: 'کیٹیگری', city: 'شہر', area: 'علاقہ', urgency: 'فوری ضرورت', budgetRange: 'بجٹ', description: 'تفصیل' },
   },
 };
+
+// "Docked" = the launcher is tucked into a small tab on the screen edge so it
+// does not cover the page (e.g. a chat composer on a small phone). Kept in
+// localStorage; read through useSyncExternalStore so server HTML matches.
+const DOCKED_KEY = 'serviqo.assistant.docked';
+const dockListeners = new Set();
+
+function readDocked() {
+  try {
+    return window.localStorage.getItem(DOCKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDocked(value) {
+  try {
+    if (value) window.localStorage.setItem(DOCKED_KEY, '1');
+    else window.localStorage.removeItem(DOCKED_KEY);
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+  dockListeners.forEach((listener) => listener());
+}
+
+function subscribeDocked(listener) {
+  dockListeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    dockListeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+const SMALL_SCREEN = '(max-width: 1023px)';
+
+function subscribeSmallScreen(listener) {
+  const query = window.matchMedia(SMALL_SCREEN);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+
+const isSmallScreen = () => window.matchMedia(SMALL_SCREEN).matches;
+
+// True while the user is typing in a field outside the assistant (phones:
+// the keyboard is up and the launcher would sit on top of the text box).
+function subscribeTyping(listener) {
+  document.addEventListener('focusin', listener);
+  document.addEventListener('focusout', listener);
+  return () => {
+    document.removeEventListener('focusin', listener);
+    document.removeEventListener('focusout', listener);
+  };
+}
+
+function isTypingOutside() {
+  const element = document.activeElement;
+  if (!element || element.closest?.('[data-assistant]')) return false;
+  return element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
+}
+
+let messageSeq = 0;
+const messageId = () => `msg-${Date.now().toString(36)}-${(messageSeq += 1)}`;
 
 function readStoredConversation() {
   try {
@@ -135,12 +216,22 @@ export default function AssistantWidget({ raised = false }) {
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
   const stopTimerRef = useRef(null);
-  const audioRef = useRef(null);
   const scrollRef = useRef(null);
+  // Refs (not state) guard against double taps: state updates land a render
+  // too late to stop a second request.
+  const sendingRef = useRef(false);
+  const startingRef = useRef(false);
+  const speech = useSpeechState();
+  const docked = useSyncExternalStore(subscribeDocked, readDocked, () => false);
+  const smallScreen = useSyncExternalStore(subscribeSmallScreen, isSmallScreen, () => false);
+  const typing = useSyncExternalStore(subscribeTyping, isTypingOutside, () => false);
   const t = TEXT[language];
 
   useEffect(() => {
-    const openAssistant = () => setOpen(true);
+    const openAssistant = () => {
+      writeDocked(false);
+      setOpen(true);
+    };
     window.addEventListener(OPEN_ASSISTANT_EVENT, openAssistant);
     return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, openAssistant);
   }, []);
@@ -149,9 +240,15 @@ export default function AssistantWidget({ raised = false }) {
     clearTimeout(stopTimerRef.current);
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
     streamRef.current?.getTracks().forEach((track) => track.stop());
-    audioRef.current?.pause();
-    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    stopSpeech();
   }, []);
+
+  const stopSpeaking = () => stopSpeech();
+
+  const closePanel = () => {
+    stopSpeech();
+    setOpen(false);
+  };
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -174,7 +271,7 @@ export default function AssistantWidget({ raised = false }) {
       if (historyResult.status === 'fulfilled' && historyResult.value) {
         const history = historyResult.value;
         setConversationId(history.conversation._id);
-        setMessages(history.messages.map((message) => ({ sender: message.sender, text: message.text, data: message.data })));
+        setMessages(history.messages.map((message, index) => ({ id: message._id || `h${index}`, sender: message.sender, text: message.text, data: message.data })));
         setPendingAction(history.pendingAction || null);
       } else if (historyResult.status === 'rejected') {
         storeConversation(null);
@@ -184,37 +281,29 @@ export default function AssistantWidget({ raised = false }) {
     return () => { cancelled = true; };
   }, [open, historyLoaded]);
 
-  const playBrowserVoice = (value, lang) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return false;
-    const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find((item) => item.lang.toLowerCase().startsWith(lang));
-    if (!voice) return false;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(value);
-    utterance.lang = lang === 'ur' ? 'ur-PK' : 'en-US';
-    utterance.voice = voice;
-    window.speechSynthesis.speak(utterance);
-    return true;
+  // One player for the whole app (lib/speech): one clip at a time, a repeat
+  // tap on the clip already loading/playing is ignored, replies are cached.
+  // English prefers the free on-device voice; Urdu uses the server voice.
+  const speechOptions = (value, lang, key) => {
+    const spokenLang = speechLanguage(value, lang);
+    return {
+      text: value,
+      language: spokenLang,
+      key,
+      preferDevice: spokenLang === 'en' || config?.voice?.speech === false,
+      fetchAudio: config?.voice?.speech === false ? undefined : api.speakAssistantText,
+    };
   };
 
-  // English uses the free on-device voice when one exists; Urdu (rarely
-  // installed on devices) and devices without voices use Gemini speech.
-  const speak = async (value, lang = language) => {
+  const reportSpeechError = (error) => setVoiceError(error?.status === 429 ? t.tooMany : t.speechFailed);
+
+  const speak = (value, lang = language, key) => {
     if (!value) return;
-    audioRef.current?.pause();
-    if (lang === 'en' && playBrowserVoice(value, 'en')) return;
-    if (config?.voice?.speech === false) {
-      playBrowserVoice(value, lang);
-      return;
-    }
-    try {
-      const audio = await api.speakAssistantText({ text: value.slice(0, 1500), language: lang });
-      const player = new Audio(`data:${audio.mimeType};base64,${audio.audioBase64}`);
-      audioRef.current = player;
-      await player.play();
-    } catch {
-      playBrowserVoice(value, lang);
-    }
+    playSpeech(speechOptions(value, lang, key)).catch(reportSpeechError);
+  };
+
+  const toggleListen = (message) => {
+    toggleSpeech(speechOptions(message.text, language, message.id)).catch(reportSpeechError);
   };
 
   const remember = (id) => {
@@ -224,20 +313,24 @@ export default function AssistantWidget({ raised = false }) {
 
   const send = async (value = text, inputMode = 'text') => {
     const message = value.trim();
-    if (!message || busy) return;
+    if (!message || sendingRef.current) return;
+    sendingRef.current = true;
     setText('');
     setBusy(true);
-    setMessages((current) => [...current, { sender: 'user', text: message }]);
+    setVoiceError('');
+    setMessages((current) => [...current, { id: messageId(), sender: 'user', text: message }]);
     try {
       const result = await api.sendAssistantMessage({ text: message, language, conversationId, inputMode, pagePath: pathname });
       remember(result.conversationId);
       setPendingAction(result.pendingAction || null);
-      setMessages((current) => [...current, { sender: 'assistant', text: result.reply, data: result.data }]);
-      if (inputMode === 'voice' || mode === 'voice') speak(result.reply, result.language);
+      const replyId = messageId();
+      setMessages((current) => [...current, { id: replyId, sender: 'assistant', text: result.reply, data: result.data }]);
+      if (inputMode === 'voice' || mode === 'voice') speak(result.reply, result.language, replyId);
     } catch (error) {
       if (error.status === 404) remember(null);
-      setMessages((current) => [...current, { sender: 'assistant', text: error.message || t.sorry }]);
+      setMessages((current) => [...current, { id: messageId(), sender: 'assistant', text: error.status === 429 ? t.tooMany : (error.message || t.sorry) }]);
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
@@ -255,17 +348,21 @@ export default function AssistantWidget({ raised = false }) {
       }
       await send(result.text, 'voice');
     } catch (error) {
-      setVoiceError(error.message || t.sorry);
+      setVoiceError(error.status === 429 ? t.tooMany : (error.message || t.sorry));
     } finally {
       setTranscribing(false);
     }
   };
 
   const startRecording = async () => {
+    if (startingRef.current || recorderRef.current?.state === 'recording' || transcribing || sendingRef.current) return;
+    startingRef.current = true;
     setVoiceError('');
+    stopSpeaking();
     const type = pickRecordingType();
     if (type === null || !navigator.mediaDevices?.getUserMedia) {
       setVoiceError(t.noRecorder);
+      startingRef.current = false;
       return;
     }
     try {
@@ -291,6 +388,8 @@ export default function AssistantWidget({ raised = false }) {
       stopTimerRef.current = setTimeout(() => recorder.state === 'recording' && recorder.stop(), MAX_RECORDING_MS);
     } catch {
       setVoiceError(t.micBlocked);
+    } finally {
+      startingRef.current = false;
     }
   };
 
@@ -299,25 +398,30 @@ export default function AssistantWidget({ raised = false }) {
   };
 
   const confirm = async (confirmed) => {
-    if (!pendingAction) return;
+    if (!pendingAction || sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     try {
       const result = await api.confirmAssistantAction({ actionId: pendingAction.id, confirmed });
+      const replyId = messageId();
       setMessages((current) => [...current, {
+        id: replyId,
         sender: 'assistant',
         text: result.message,
         data: result.job ? { jobs: [result.job] } : undefined,
       }]);
-      if (mode === 'voice') speak(result.message);
+      if (mode === 'voice') speak(result.message, language, replyId);
     } catch (error) {
-      setMessages((current) => [...current, { sender: 'assistant', text: error.message || t.sorry }]);
+      setMessages((current) => [...current, { id: messageId(), sender: 'assistant', text: error.message || t.sorry }]);
     } finally {
       setPendingAction(null);
+      sendingRef.current = false;
       setBusy(false);
     }
   };
 
   const newChat = () => {
+    stopSpeech();
     remember(null);
     setMessages([]);
     setPendingAction(null);
@@ -325,6 +429,22 @@ export default function AssistantWidget({ raised = false }) {
   };
 
   const suggestions = config?.suggestions?.[language] || [];
+  // Chat pages on phones keep the launcher tucked away: it sat on the composer.
+  const autoDocked = smallScreen && /\/messages(\/|$)/.test(pathname);
+  const showTab = !open && (docked || autoDocked);
+  const hideLauncher = !open && smallScreen && typing;
+
+  const dock = (event) => {
+    event.stopPropagation();
+    stopSpeech();
+    setOpen(false);
+    writeDocked(true);
+  };
+
+  const undock = () => {
+    writeDocked(false);
+    setOpen(true);
+  };
   const voiceBusy = recording || transcribing || busy;
 
   return (
@@ -337,12 +457,15 @@ export default function AssistantWidget({ raised = false }) {
               : 'bottom-20 h-[min(36rem,calc(100dvh-6rem))]'
           }`}
           aria-label={t.title}
+          data-assistant
+          onKeyDown={(event) => { if (event.key === 'Escape') closePanel(); }}
         >
           <header className="flex items-center justify-between gap-2 bg-primary px-4 py-3 text-white">
             <div className="flex items-center gap-2"><Bot className="h-5 w-5" /><span className="font-black">{t.title}</span></div>
             <div className="flex items-center gap-3">
               <button type="button" onClick={newChat} aria-label={t.newChat} title={t.newChat}><RotateCcw className="h-4 w-4" /></button>
-              <button type="button" onClick={() => setOpen(false)} aria-label={t.close}><X className="h-5 w-5" /></button>
+              <button type="button" onClick={closePanel} aria-label={t.minimize} title={t.minimize} className="rounded-lg p-1 hover:bg-white/15"><Minus className="h-5 w-5" /></button>
+              <button type="button" onClick={dock} aria-label={t.hide} title={t.hide} className="rounded-lg p-1 hover:bg-white/15"><X className="h-5 w-5" /></button>
             </div>
           </header>
           <div className="grid grid-cols-2 gap-1 border-b border-neutral-100 bg-neutral-50 p-2" role="tablist" aria-label={t.mode}>
@@ -418,8 +541,15 @@ export default function AssistantWidget({ raised = false }) {
                   </div>
                 )}
                 {message.sender === 'assistant' && (
-                  <button type="button" onClick={() => speak(message.text)} className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-primary">
-                    <Volume2 className="h-3 w-3" /> {t.listen}
+                  <button
+                    type="button"
+                    onClick={(event) => { event.stopPropagation(); toggleListen(message); }}
+                    aria-pressed={speech.key === message.id && speech.status !== 'idle'}
+                    className="mt-2 inline-flex min-h-8 items-center gap-1 text-xs font-bold text-primary"
+                  >
+                    {speech.key === message.id && speech.status === 'loading' && <><Loader2 className="h-3 w-3 animate-spin" /> {t.loadingVoice}</>}
+                    {speech.key === message.id && speech.status === 'playing' && <><Square className="h-3 w-3" /> {t.stopListening}</>}
+                    {(speech.key !== message.id || speech.status === 'idle') && <><Volume2 className="h-3 w-3" /> {t.listen}</>}
                   </button>
                 )}
               </div>
@@ -485,10 +615,44 @@ export default function AssistantWidget({ raised = false }) {
           )}
         </section>
       )}
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-label={open ? 'Close Serviqo assistant' : 'Open Serviqo assistant'} className={`fixed end-4 z-[90] inline-flex h-14 items-center gap-2 rounded-full bg-green-800 px-5 text-white shadow-strong transition-colors hover:bg-green-700 ${raised ? 'bottom-24 lg:bottom-4' : 'bottom-4'}`}>
-        <Bot className="h-6 w-6" aria-hidden="true" />
-        <span className="font-bold">{t.launcher}</span>
-      </button>
+      {showTab && (
+        <button
+          type="button"
+          onClick={undock}
+          aria-label={t.show}
+          title={t.show}
+          data-assistant
+          className="fixed end-0 bottom-[38%] z-[90] inline-flex h-12 w-9 items-center justify-center gap-0.5 rounded-s-2xl bg-green-800/90 text-white shadow-strong transition-[width,background-color] hover:w-11 hover:bg-green-700 focus-visible:w-11"
+        >
+          <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+          <Bot className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+      {!showTab && !hideLauncher && (
+        <div data-assistant className={`fixed end-4 z-[90] ${raised ? 'bottom-24 lg:bottom-4' : 'bottom-4'}`}>
+          <button
+            type="button"
+            onClick={() => (open ? closePanel() : setOpen(true))}
+            aria-label={open ? t.minimize : t.show}
+            aria-expanded={open}
+            className="inline-flex h-12 w-12 items-center justify-center gap-2 rounded-full bg-green-800 text-white shadow-strong transition-colors hover:bg-green-700 sm:h-14 sm:w-auto sm:px-5"
+          >
+            {open ? <Minus className="h-6 w-6" aria-hidden="true" /> : <Bot className="h-6 w-6" aria-hidden="true" />}
+            <span className="hidden font-bold sm:inline">{open ? t.minimizeShort : t.launcher}</span>
+          </button>
+          {!open && (
+            <button
+              type="button"
+              onClick={dock}
+              aria-label={t.hide}
+              title={t.hide}
+              className="absolute -top-2 -start-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:text-neutral-900"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

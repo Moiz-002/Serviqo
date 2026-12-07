@@ -1,0 +1,50 @@
+[
+  {
+    "id": "intro",
+    "title": "Web Authentication",
+    "cues": ["Serviqo is a home services marketplace. This authentication pilot, prepared for COMSATS University Islamabad, uses Playwright to verify how the web app signs users in, controls access, and ends sessions."]
+  },
+  {
+    "id": "AUTH-01",
+    "title": "Required fields",
+    "evidence": "Two validation errors · No request sent",
+    "cues": ["First, submit the sign-in form with both fields blank.", "The form flags the missing identifier and password, focuses the first field, and sends no sign-in request."]
+  },
+  {
+    "id": "AUTH-02",
+    "title": "Invalid credentials",
+    "evidence": "HTTP 401 · No session",
+    "cues": ["Enter a disposable customer email with an incorrect password and submit the form.", "The server rejects the credentials with HTTP four oh one. The app displays an error and creates no session."]
+  },
+  {
+    "id": "AUTH-03",
+    "title": "Customer sign-in and session",
+    "evidence": "Session survives reload · HttpOnly cookie",
+    "cues": ["Now sign in with the valid customer account. Watch for the customer dashboard.", "The account stays signed in after a reload. The profile endpoint confirms the customer role and the session token is in an HTTP-only cookie."]
+  },
+  {
+    "id": "AUTH-04",
+    "title": "Worker sign-in and role boundary",
+    "evidence": "Worker dashboard · Admin API returned 403",
+    "cues": ["Choose Worker and sign in using the disposable worker account.", "The worker dashboard opens. Next, the test requests the customer dashboard and the admin area.", "The browser returns to the worker dashboard. The admin API also denies access with HTTP four oh three."]
+  },
+  {
+    "id": "AUTH-05",
+    "title": "Logout and session removal",
+    "shortenAuthLoading": "after-sign-out",
+    "evidence": "Cookies cleared · Profile API returned 401",
+    "cues": ["Start with a signed-in customer, then select Sign out.", "The browser session cookies are cleared. When we reopen the customer dashboard, the app redirects to sign-in, and the profile endpoint returns unauthorized."]
+  },
+  {
+    "id": "AUTH-06",
+    "title": "Guest access to protected routes",
+    "shortenAuthLoading": "between-login-pages",
+    "evidence": "Role-specific sign-in · Profile API returned 401",
+    "cues": ["Open the worker dashboard in a fresh browser session, then try the administrator dashboard.", "Each request is sent to the appropriate sign-in screen. The private profile endpoint also requires authentication."]
+  },
+  {
+    "id": "outro",
+    "title": "Authentication pilot results",
+    "cues": ["The results card is generated from the Playwright reports. The suite also checks registration, verification codes, password reset, and administrator sign-in. Verification codes use a local delivery substitute. Live WhatsApp delivery is outside this pilot."]
+  }
+]

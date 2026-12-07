@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/ui/ToastProvider';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, RTL_LOCALES } from '@/i18n/dictionaries';
 import SkipLink from '@/components/a11y/SkipLink';
+import StaleDeployRecovery from '@/components/system/StaleDeployRecovery';
 
 const figtree = Figtree({
   variable: '--font-figtree',
@@ -68,6 +69,7 @@ export default async function RootLayout({ children }) {
       <body className="min-h-full flex flex-col font-sans">
         <LanguageProvider initialLocale={locale}>
           <SkipLink />
+          <StaleDeployRecovery />
           <ToastProvider>{children}</ToastProvider>
         </LanguageProvider>
       </body>

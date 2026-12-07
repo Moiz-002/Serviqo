@@ -116,12 +116,17 @@ test('device token endpoints reject tokens outside the accepted length', async (
   assert.equal(removeResponse.statusCode, 400);
 });
 
-test('device token registration accepts supported token length and defaults unknown platforms', async () => {
+test('device token registration reports when Firebase is unavailable', async (t) => {
+  for (const name of ['FIREBASE_SERVICE_ACCOUNT_BASE64', 'GOOGLE_APPLICATION_CREDENTIALS']) {
+    const value = process.env[name];
+    delete process.env[name];
+    if (value !== undefined) t.after(() => { process.env[name] = value; });
+  }
   const res = response();
   await controller.registerNotificationDevice({
     body: { token: 'device-token-value-123456', platform: 'unknown' },
     user: { _id: '66d6a2e5e5d00a507b2b7f20' },
   }, res);
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.message, 'Device token registered');
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.error, 'Push notifications are unavailable');
 });

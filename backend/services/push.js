@@ -74,6 +74,9 @@ async function sendPushToUsers(userIds, { title = '', body = '', data = {} } = {
     data: stringData(data),
     android: { priority: 'high', notification: { sound: 'default' } },
     apns: { payload: { aps: { sound: 'default' } } },
+    ...(process.env.FCM_WEB_APP_URL && {
+      webpush: { fcmOptions: { link: process.env.FCM_WEB_APP_URL } },
+    }),
   };
   let sent = 0;
   let failed = 0;
@@ -87,7 +90,6 @@ async function sendPushToUsers(userIds, { title = '', body = '', data = {} } = {
       if ([
         'messaging/registration-token-not-registered',
         'messaging/invalid-registration-token',
-        'messaging/invalid-argument',
       ].includes(response.error?.code)) {
         deadTokens.push(chunk[index]);
       }
@@ -111,24 +113,30 @@ function pushSafely(userIds, payload) {
 
 async function registerDeviceToken(userId, token, platform = 'android') {
   const firebase = initializeFirebase();
-  if (!firebase || !userId || typeof token !== 'string') return;
+  if (!firebase || !userId || typeof token !== 'string') return false;
 
   await User.updateMany(
     { _id: { $ne: userId }, fcmTokens: { $elemMatch: { token } } },
     { $pull: { fcmTokens: { token } } },
   );
-  await User.updateOne({ _id: userId }, { $pull: { fcmTokens: { token } } });
-  await User.updateOne(
-    { _id: userId },
-    {
-      $push: {
-        fcmTokens: {
-          $each: [{ token, platform, lastSeen: new Date() }],
-          $slice: -10,
-        },
+  await User.updateOne({ _id: userId }, [{
+    $set: {
+      fcmTokens: {
+        $slice: [{
+          $concatArrays: [
+            {
+              $filter: {
+                input: { $ifNull: ['$fcmTokens', []] },
+                cond: { $ne: ['$$this.token', { $literal: token }] },
+              },
+            },
+            { $literal: [{ token, platform, lastSeen: new Date() }] },
+          ],
+        }, -10],
       },
     },
-  );
+  }]);
+  return true;
 }
 
 async function removeDeviceToken(userId, token) {

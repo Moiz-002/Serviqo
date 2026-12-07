@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import * as api from '@/lib/api';
+import { resetRealtimeSocket } from '@/lib/realtime';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import NotificationCenter from '@/components/ui/NotificationCenter';
 import AssistantWidget from '@/components/assistant/AssistantWidget';
@@ -83,8 +84,8 @@ export default function WorkerLayout({ children }) {
 
   const logout = async () => {
     try { await api.logout(); } catch { /* already signed out */ }
-    router.push('/');
-    router.refresh();
+    resetRealtimeSocket();
+    api.navigateAfterAuth('/');
   };
 
   const isActive = (href) => pathname === href || (href !== '/worker/dashboard' && pathname.startsWith(href));

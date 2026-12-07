@@ -15,6 +15,7 @@ import {
 import { ADMIN_NAV_ITEMS } from '@/config/admin-constants';
 import NotificationCenter from '@/components/ui/NotificationCenter';
 import * as api from '@/lib/api';
+import { resetRealtimeSocket } from '@/lib/realtime';
 
 export default function AdminDashboardLayout({ children }) {
   const pathname = usePathname();
@@ -66,6 +67,7 @@ export default function AdminDashboardLayout({ children }) {
     } finally {
       // Hard navigation to ensure middleware re-evaluates and any cached
       // session state in the homepage navbar is fully cleared.
+      resetRealtimeSocket();
       window.location.href = '/admin/login';
     }
   };

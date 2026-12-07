@@ -1,44 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, Square, Volume2 } from 'lucide-react';
 import * as api from '@/lib/api';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { getTranslation, needsTranslation } from '@/lib/autoTranslate';
-
-const URDU_SCRIPT = /[؀-ۿ]/;
-
-// Voice language follows the *content*, not the interface: a job written in
-// Urdu is read in Urdu even when the page is in English.
-function languageOf(text) {
-  return URDU_SCRIPT.test(text) ? 'ur' : 'en';
-}
-
-function deviceVoice(lang) {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-  return window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(lang)) || null;
-}
+import { speak, stopSpeech, stopSpeechFor, speechLanguage, useSpeechState } from '@/lib/speech';
 
 /**
  * Reads text aloud for people who find reading hard or are on the move.
- * Tries the free on-device voice first, then the server voice (signed-in
- * users only), and otherwise explains that read-aloud is unavailable.
+ * Uses the shared player (lib/speech): only one clip plays across the page,
+ * a second tap while loading does nothing, and a tap while playing stops it.
+ * Voice language follows the *content*: Urdu text is read in Urdu.
  */
 export default function ListenButton({ text, size = 'md', tone = 'light', className = '' }) {
   const { t, locale } = useLanguage();
-  const [state, setState] = useState('idle'); // idle | loading | playing | unavailable
-  const audioRef = useRef(null);
+  const id = `listen-${useId()}`;
+  const speech = useSpeechState();
+  const [preparing, setPreparing] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const busyRef = useRef(false);
+  const active = speech.key === id && speech.status !== 'idle';
 
-  useEffect(() => () => {
-    audioRef.current?.pause();
-    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
-  }, []);
-
-  const stop = () => {
-    audioRef.current?.pause();
-    window.speechSynthesis?.cancel();
-    setState('idle');
-  };
+  // Leaving the page stops this button's clip (and only this one).
+  useEffect(() => () => stopSpeechFor(id), [id]);
 
   // Reads what the page shows: in Urdu mode, the Urdu translation of the text.
   // Translated only when pressed, so list pages do not translate every card twice.
@@ -56,40 +41,39 @@ export default function ListenButton({ text, size = 'md', tone = 'light', classN
     }
   };
 
-  const play = async () => {
-    const raw = String(text || '').trim();
-    if (!raw) return;
-    setState('loading');
-    const value = await shownText(raw);
-    const lang = languageOf(value);
-    const voice = deviceVoice(lang);
-
-    if (voice) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(value);
-      utterance.voice = voice;
-      utterance.lang = lang === 'ur' ? 'ur-PK' : 'en-US';
-      utterance.rate = 0.95;
-      utterance.onend = () => setState('idle');
-      utterance.onerror = () => setState('idle');
-      setState('playing');
-      window.speechSynthesis.speak(utterance);
+  const onClick = async (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    if (active) {
+      stopSpeech();
       return;
     }
-
-    setState('loading');
+    const raw = String(text || '').trim();
+    if (!raw || busyRef.current) return;
+    busyRef.current = true;
+    setUnavailable(false);
+    setPreparing(true);
     try {
-      const audio = await api.speakAssistantText({ text: value.slice(0, 1500), language: lang });
-      const player = new Audio(`data:${audio.mimeType};base64,${audio.audioBase64}`);
-      audioRef.current = player;
-      player.onended = () => setState('idle');
-      setState('playing');
-      await player.play();
+      const value = await shownText(raw);
+      setPreparing(false);
+      const lang = speechLanguage(value);
+      const outcome = await speak({
+        text: value,
+        language: lang,
+        key: id,
+        preferDevice: true,
+        fetchAudio: api.speakAssistantText,
+      });
+      if (outcome === 'failed') setUnavailable(true);
     } catch {
-      setState('unavailable');
+      setUnavailable(true);
+    } finally {
+      setPreparing(false);
+      busyRef.current = false;
     }
   };
 
+  const state = preparing ? 'loading' : (active ? speech.status : 'idle');
   const playing = state === 'playing';
   const pad = size === 'sm' ? 'h-10 px-4 text-sm' : 'h-12 px-5 text-base';
   const colors = tone === 'dark'
@@ -100,8 +84,8 @@ export default function ListenButton({ text, size = 'md', tone = 'light', classN
     <span className={`inline-flex flex-col items-start gap-1 ${className}`}>
       <button
         type="button"
-        onClick={playing ? stop : play}
-        disabled={state === 'loading'}
+        onClick={onClick}
+        aria-busy={state === 'loading'}
         aria-pressed={playing}
         className={`inline-flex items-center gap-2 rounded-full font-bold transition-colors duration-200 disabled:opacity-60 ${pad} ${colors}`}
       >
@@ -114,7 +98,7 @@ export default function ListenButton({ text, size = 'md', tone = 'light', classN
         )}
         {playing ? t('common.stopListening') : t('common.listen')}
       </button>
-      {state === 'unavailable' && (
+      {unavailable && (
         <span role="status" className="text-xs font-medium text-neutral-600">{t('common.listenUnavailable')}</span>
       )}
     </span>

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowLeft, Check, CheckCircle2, Circle, ClipboardList, Eye, EyeOff, RotateCcw, ShieldCheck, Wrench } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, CheckCircle2, Circle, ClipboardList, Eye, EyeOff, Mic, RotateCcw, ShieldCheck, Wrench } from 'lucide-react';
 import * as api from '@/lib/api';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { AuthShell, AuthCard, FieldError } from '@/components/auth/AuthShell';
@@ -11,6 +11,7 @@ import { OtpInput } from '@/components/auth/OtpInput';
 import Button from '@/components/ui/Button';
 import { fieldClass } from '@/components/ui/Chip';
 import AutoText from '@/components/i18n/AutoText';
+import VoiceRegistrationGuide from '@/components/auth/VoiceRegistrationGuide';
 
 // Step order: who you are first, so the rest can speak to you.
 const STEPS = ['role', 'details', 'password', 'verify'];
@@ -40,6 +41,8 @@ function reducer(state, action) {
       return { ...state, step: action.step, errors: {} };
     case 'loading':
       return { ...state, isLoading: action.value };
+    case 'merge':
+      return { ...state, ...action.values, errors: {} };
     case 'tick':
       return { ...state, timeLeft: Math.max(0, state.timeLeft - 1) };
     case 'resetTimer':
@@ -52,6 +55,18 @@ function reducer(state, action) {
 // Letters from any script (so Urdu names work), spaces, dots, apostrophes and hyphens.
 const NAME_PATTERN = /^[\p{L}\p{M}\s.'-]+$/u;
 const SPECIAL = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/;
+
+// Voice sign-up: the worker never has to type or remember a password; they
+// sign in later with a WhatsApp code. The account still gets a strong one.
+function generatePassword() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = new Uint32Array(14);
+  window.crypto.getRandomValues(bytes);
+  const body = Array.from(bytes, (n) => alphabet[n % alphabet.length]).join('');
+  return `Sq${body}#7`;
+}
+
+const spacedDigits = (digits) => digits.split('').join(' ');
 
 const passwordRules = (password) => [
   { key: 'length', ok: password.length >= 8 },
@@ -105,10 +120,15 @@ function Steps({ current }) {
 }
 
 export default function SignupPage() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [state, dispatch] = useReducer(reducer, initialState);
   const headingRef = useRef(null);
+  const voiceLanguage = locale === 'en' ? 'en' : 'ur';
+  // details | code | null
+  const [voiceMode, setVoiceMode] = useState(null);
+  const [voiceSignup, setVoiceSignup] = useState(false);
+  const voiceAnswers = useRef({});
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -161,19 +181,21 @@ export default function SignupPage() {
     return errors;
   };
 
-  const createAccount = async () => {
+  const createAccount = async (overrides = {}) => {
+    const name = overrides.name ?? state.fullName.trim();
+    const phone = overrides.phone ?? state.phone;
     dispatch({ type: 'loading', value: true });
     try {
       const data = await api.signup({
-        name: state.fullName.trim(),
-        phone: `+92${state.phone}`,
-        email: state.email || undefined,
-        role: state.role,
-        password: state.password,
+        name,
+        phone: `+92${phone}`,
+        email: overrides.email ?? (state.email || undefined),
+        role: overrides.role ?? state.role,
+        password: overrides.password ?? state.password,
       });
       set('userId', data.userId);
       localStorage.setItem('pendingUserId', data.userId);
-      localStorage.setItem('pendingPhone', `+92${state.phone}`);
+      localStorage.setItem('pendingPhone', `+92${phone}`);
       if (data.otp) localStorage.setItem('devOtp', data.otp);
       dispatch({ type: 'step', step: 4 });
     } catch (err) {
@@ -215,6 +237,70 @@ export default function SignupPage() {
     return undefined;
   };
 
+  // Voice sign-up finished asking: check the number, then create the account.
+  const finishVoiceDetails = async () => {
+    const { name, phone } = voiceAnswers.current;
+    setVoiceMode(null);
+    if (!name || !phone) return;
+    const password = generatePassword();
+    dispatch({ type: 'merge', values: { role: 'worker', fullName: name, phone, password, confirmPassword: password } });
+    dispatch({ type: 'loading', value: true });
+    try {
+      const { phoneAvailable } = await api.checkAvailability({ phone: `+92${phone}` });
+      if (!phoneAvailable) {
+        dispatch({ type: 'step', step: 2 });
+        fail({ phone: t('auth.signup.errors.phoneTaken') });
+        dispatch({ type: 'loading', value: false });
+        return;
+      }
+    } catch {
+      dispatch({ type: 'step', step: 2 });
+      dispatch({ type: 'errors', errors: { general: t('auth.signup.errors.availability') } });
+      dispatch({ type: 'loading', value: false });
+      return;
+    }
+    setVoiceSignup(true);
+    await createAccount({ name, phone, password, role: 'worker', email: undefined });
+  };
+
+  const voiceDetailQuestions = [
+    {
+      id: 'name',
+      field: 'name',
+      prompt: {
+        ur: 'السلام علیکم! سرویقو میں خوش آمدید۔ اپنا پورا نام بتائیں۔',
+        en: 'Welcome to Serviqo! Please say your full name.',
+      },
+      readback: (r) => ({ ur: r.value, en: r.value }),
+      accept: (r) => typeof r.value === 'string' && r.value.trim().length >= 3 && NAME_PATTERN.test(r.value.trim()),
+      apply: (r) => { voiceAnswers.current.name = r.value.trim(); set('fullName', r.value.trim()); },
+    },
+    {
+      id: 'phone',
+      field: 'phone',
+      prompt: {
+        ur: 'اپنا موبائل نمبر بولیں، جیسے صفر تین سو، ایک دو تین، چار پانچ چھ سات۔ اسی نمبر پر واٹس ایپ کوڈ آئے گا۔',
+        en: 'Say your mobile number, for example zero three hundred, one two three, four five six seven. We will send a WhatsApp code to it.',
+      },
+      readback: (r) => ({ ur: `0${spacedDigits(r.value)}`, en: `0${spacedDigits(r.value)}` }),
+      apply: (r) => { voiceAnswers.current.phone = r.value; set('phone', r.value); },
+    },
+  ];
+
+  const voiceCodeQuestions = [
+    {
+      id: 'code',
+      field: 'code',
+      prompt: {
+        ur: 'واٹس ایپ پر آنے والا چھ ہندسوں کا کوڈ بولیں۔',
+        en: 'Say the six-digit code we sent you on WhatsApp.',
+      },
+      readback: (r) => ({ ur: spacedDigits(r.value), en: spacedDigits(r.value) }),
+      accept: (r) => /^\d{6}$/.test(r.value || ''),
+      apply: (r) => { voiceAnswers.current.code = r.value; },
+    },
+  ];
+
   const verify = async (otp) => {
     const userId = state.userId || localStorage.getItem('pendingUserId');
     if (!userId) return dispatch({ type: 'errors', errors: { otp: t('auth.signup.errors.session') } });
@@ -224,11 +310,11 @@ export default function SignupPage() {
       ['pendingUserId', 'pendingPhone', 'devOtp'].forEach((key) => localStorage.removeItem(key));
       const role = data.user?.role || state.role;
       if (role === 'worker') {
-        router.push('/onboarding');
+        api.navigateAfterAuth('/onboarding');
       } else {
         const intended = sessionStorage.getItem('signupIntendedUrl');
         sessionStorage.removeItem('signupIntendedUrl');
-        router.push(intended?.startsWith('/customer/') ? intended : '/customer/dashboard');
+        api.navigateAfterAuth(intended?.startsWith('/customer/') ? intended : '/customer/dashboard');
       }
     } catch (err) {
       dispatch({ type: 'errors', errors: { otp: err.message || t('auth.signup.errors.code') } });
@@ -295,6 +381,21 @@ export default function SignupPage() {
                   })}
                 </div>
                 <FieldError id="role-error">{state.errors.role}</FieldError>
+                {state.role !== 'customer' && (
+                  <button
+                    type="button"
+                    onClick={() => { set('role', 'worker'); voiceAnswers.current = {}; setVoiceMode('details'); }}
+                    className="mt-5 flex w-full items-center gap-4 rounded-3xl bg-green-800 p-5 text-start text-white shadow-lg shadow-green-900/20 transition-colors hover:bg-green-900"
+                  >
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15">
+                      <Mic className="h-7 w-7" aria-hidden="true" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="t-heading-sm block text-white">{t('auth.signup.voiceTitle')}</span>
+                      <span className="mt-1 block text-green-50">{t('auth.signup.voiceBody')}</span>
+                    </span>
+                  </button>
+                )}
               </fieldset>
             )}
 
@@ -430,9 +531,23 @@ export default function SignupPage() {
                     <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> {state.errors.otp}
                   </p>
                 )}
+                {voiceSignup && (
+                  <p className="mt-4 rounded-2xl bg-green-50 p-3 text-start text-sm font-semibold text-green-900">
+                    {t('auth.signup.voicePasswordNote')}
+                  </p>
+                )}
                 <div className="mt-6" dir="ltr">
                   <OtpInput length={6} onComplete={verify} isError={Boolean(state.errors.otp)} />
                 </div>
+                <Button
+                  variant="secondary"
+                  icon={Mic}
+                  className="mt-4"
+                  disabled={state.isLoading}
+                  onClick={() => setVoiceMode('code')}
+                >
+                  {t('auth.signup.voiceCode')}
+                </Button>
                 <div className="mt-6" aria-live="polite">
                   {state.timeLeft > 0 ? (
                     <p className="text-neutral-600">{t('auth.signup.resendIn', { seconds: state.timeLeft })}</p>
@@ -464,6 +579,26 @@ export default function SignupPage() {
             )}
           </form>
         </AuthCard>
+
+        <VoiceRegistrationGuide
+          open={voiceMode === 'details'}
+          onClose={() => setVoiceMode(null)}
+          language={voiceLanguage}
+          questions={voiceDetailQuestions}
+          onTypeInstead={() => dispatch({ type: 'step', step: 2 })}
+          onDone={finishVoiceDetails}
+        />
+        <VoiceRegistrationGuide
+          open={voiceMode === 'code'}
+          onClose={() => setVoiceMode(null)}
+          language={voiceLanguage}
+          questions={voiceCodeQuestions}
+          onTypeInstead={() => setVoiceMode(null)}
+          onDone={() => {
+            setVoiceMode(null);
+            if (voiceAnswers.current.code) verify(voiceAnswers.current.code);
+          }}
+        />
 
         {state.step < 4 && (
           <p className="mt-6 text-center text-neutral-600">

@@ -225,12 +225,21 @@ async function getAllJobs(req, res) {
 }
 
 async function getPendingVerifications(req, res) {
-  const workers = await User.find({
+  const rows = await User.find({
     role: 'worker',
     cnicFront: { $exists: true, $ne: null },
     cnicVerified: false,
     cnicRejectionReason: { $exists: false },
-  }).select('name phone email city profilePicture serviceCategory cnicFront cnicBack createdAt cnicRejectionReason');
+  }).select('name phone email city profilePicture serviceCategory cnicFront cnicBack createdAt updatedAt cnicSubmittedAt cnicRejectionReason');
+
+  // Newest submissions first. Older records have no cnicSubmittedAt, so the
+  // last profile update stands in for it.
+  const workers = rows.map((row) => {
+    const worker = row.toObject ? row.toObject() : { ...row };
+    worker.submittedAt = worker.cnicSubmittedAt || worker.updatedAt || worker.createdAt;
+    return worker;
+  });
+  workers.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
 
   return res.json({ verifications: workers, workers });
 }

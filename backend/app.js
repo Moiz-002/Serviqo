@@ -20,6 +20,7 @@ const disputeRouter = require('./routes/dispute');
 const notificationRouter = require('./routes/notification');
 const pricingRouter = require('./routes/pricing');
 const assistantRouter = require('./routes/assistant');
+const voiceRegistrationRouter = require('./routes/voiceRegistration');
 const paymentRouter = require('./routes/payment');
 const payoutRouter = require('./routes/payout');
 const translateRouter = require('./routes/translate');
@@ -124,6 +125,16 @@ const authIpLimit = rateLimit({
   '/verify-otp', '/resend-otp', '/signup', '/forgot-password', '/reset-password', '/create-admin']
   .forEach((route) => app.post(`/api/auth${route}`, authIpLimit, authAccountLimit));
 
+// API responses are per-user and change constantly (notifications, chats,
+// job status, payments). Never let a browser, CDN (Cloudflare in front of
+// Render) or proxy cache them; a route may still set its own policy.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.vary('Cookie');
+  res.vary('Authorization');
+  next();
+});
+
 app.use('/api/auth', authRouter);
 app.use('/api/user', userRouter);
 app.use('/api/workers', workersRouter);
@@ -137,6 +148,7 @@ app.use('/api/disputes', disputeRouter);
 app.use('/api/notifications', notificationRouter);
 app.use('/api/pricing', pricingRouter);
 app.use('/api/assistant', assistantRouter);
+app.use('/api/voice-registration', voiceRegistrationRouter);
 app.use('/api/payments', paymentRouter);
 app.use('/api/payouts', payoutRouter);
 app.use('/api/translate', translateRouter);

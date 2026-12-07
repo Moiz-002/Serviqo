@@ -14,8 +14,10 @@ function getNotificationPresentation(notification) {
   const isVerified = notification.type === 'worker_verification';
   const approved = isVerified && notification.title?.toLowerCase().includes('approved');
   return {
-    icon: notification.type === 'new_message'
+    icon: notification.type === 'new_message' || notification.type === 'message'
       ? MessageSquare
+      : notification.type === 'worker_verification_submitted'
+        ? ShieldCheck
       : notification.type?.startsWith('bid_') || notification.type?.startsWith('job_')
         ? Briefcase
         : isVerified
@@ -79,15 +81,25 @@ export default function NotificationCenter({ role }) {
         if (!cancelled) setIsLoading(false);
       });
     const socket = getRealtimeSocket();
-    const handlers = ['message:created', 'bid:created', 'bid:decision', 'job:status', 'notification:created'].map((event) => {
+    // Every bell entry arrives as notification:created (messages included),
+    // so the list is refetched only then, at most once per burst.
+    let refreshTimer;
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refreshNotifications, 250);
+    };
+    const handlers = ['message:created', 'notification:created', 'notifications:changed'].map((event) => {
       const handler = (payload) => {
-        if (event === 'message:created' && payload.conversationId && payload.message?._id) {
-          socket.emit('message:delivered', {
-            conversationId: payload.conversationId,
-            messageIds: [payload.message._id],
-          });
+        if (event === 'message:created') {
+          if (payload?.conversationId && payload.message?._id) {
+            socket.emit('message:delivered', {
+              conversationId: payload.conversationId,
+              messageIds: [payload.message._id],
+            });
+          }
+          return;
         }
-        refreshNotifications();
+        scheduleRefresh();
       };
       socket.on(event, handler);
       return { event, handler };
@@ -100,6 +112,7 @@ export default function NotificationCenter({ role }) {
     document.addEventListener('mousedown', closeOnOutsideClick);
     return () => {
       cancelled = true;
+      clearTimeout(refreshTimer);
       handlers.forEach(({ event, handler }) => socket.off(event, handler));
       window.removeEventListener('serviqo:notifications-updated', onNotificationsUpdated);
       document.removeEventListener('mousedown', closeOnOutsideClick);

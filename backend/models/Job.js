@@ -48,6 +48,14 @@ const jobSchema = new Schema({
   acceptedBid: { type: Types.ObjectId, ref: 'Bid' },
   // Simulated payment state (Module 6); set to 'paid' by the payments service.
   paymentStatus: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
+  // Worker-reported progress on a hired (active) job, in order.
+  progress: { type: String, enum: ['hired', 'on_the_way', 'arrived', 'started', 'work_done'], default: undefined },
+  progressHistory: [{
+    _id: false,
+    step: { type: String, enum: ['on_the_way', 'arrived', 'started', 'work_done'] },
+    note: { type: String, maxlength: 200 },
+    at: { type: Date, default: Date.now },
+  }],
   pricingEstimate: { type: pricingEstimateSchema },
   images: [{ type: String }],
   totalBids: { type: Number, default: 0 },
@@ -56,5 +64,6 @@ const jobSchema = new Schema({
 jobSchema.index({ customer: 1 });
 
 const Job = model('Job', jobSchema);
+Job.PROGRESS_STEPS = ['on_the_way', 'arrived', 'started', 'work_done'];
 
 module.exports = Job;

@@ -87,10 +87,10 @@ export default function LoginPage() {
       const data = await api.login({ identifier: value.includes('@') ? value.toLowerCase() : normalizePakistanMobile(value), password });
       const userRole = data.user?.role;
       const intended = getIntendedUrlForRole(userRole);
-      if (intended) router.replace(intended);
-      else if (userRole === 'worker') router.push('/worker/dashboard');
-      else if (userRole === 'admin') router.push('/admin/dashboard');
-      else router.push('/customer/dashboard');
+      if (intended) api.navigateAfterAuth(intended);
+      else if (userRole === 'worker') api.navigateAfterAuth('/worker/dashboard');
+      else if (userRole === 'admin') api.navigateAfterAuth('/admin/dashboard');
+      else api.navigateAfterAuth('/customer/dashboard');
     } catch (err) {
       setIsLoading(false);
       if (err.status === 403 && err.data?.userId) {

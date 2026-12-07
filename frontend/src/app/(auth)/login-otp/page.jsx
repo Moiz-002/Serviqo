@@ -76,11 +76,11 @@ export default function LoginOtpPage() {
       
       const role = data.user?.role;
       if (role === 'worker') {
-        router.push('/worker/dashboard');
+        api.navigateAfterAuth('/worker/dashboard');
       } else if (role === 'admin') {
-        router.push('/admin/dashboard');
+        api.navigateAfterAuth('/admin/dashboard');
       } else {
-        router.push('/customer/dashboard');
+        api.navigateAfterAuth('/customer/dashboard');
       }
     } catch (err) {
       setErrors({ otp: err.message || t('auth.signup.errors.code') });

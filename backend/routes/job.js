@@ -8,6 +8,7 @@ const {
   updateJob,
   deleteJob,
   markJobComplete,
+  updateJobProgress,
 } = require('../controllers/job');
 const { checkAuth, checkRole } = require('../middlewares/auth');
 const { uploadJobImages } = require('../middlewares/upload');
@@ -33,5 +34,6 @@ router.get('/:jobId', getJobById);
 router.put('/:jobId', checkRole('customer'), updateJob);
 router.delete('/:jobId', checkRole('customer'), deleteJob);
 router.patch('/:jobId/complete', checkRole('customer'), markJobComplete);
+router.patch('/:jobId/progress', checkRole('worker'), updateJobProgress);
 
 module.exports = router;

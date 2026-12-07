@@ -3,7 +3,7 @@ const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const Job = require('../models/Job');
-const { emitToUser, emitToUsers } = require('../services/realtime');
+const { emitToUser, emitToUsers, notifyNewMessage, clearMessageNotifications } = require('../services/realtime');
 const { pushSafely } = require('../services/push');
 
 async function getConversations(req, res) {
@@ -120,6 +120,9 @@ async function getMessages(req, res) {
     );
   }
 
+  // Opening the chat clears its bell entry (in the background).
+  clearMessageNotifications(req.user._id, String(conversation._id));
+
   const messages = await Message.find({ conversation: req.params.conversationId })
     .populate('sender', 'name profilePicture')
     .sort({ createdAt: 1 });
@@ -182,15 +185,27 @@ async function sendMessage(req, res) {
   );
   const recipients = conversation.participants
     .filter((participant) => String(participant) !== String(req.user._id));
-  pushSafely(recipients, {
+  for (const recipient of recipients) pushSafely([recipient], {
     title: req.user.name || 'New message',
     body: (text || conversation.lastMessage || 'New message').slice(0, 140),
     data: {
       type: 'message',
+      recipientId: String(recipient),
       conversationId: String(conversation._id),
       jobId: conversation.job ? String(conversation.job) : '',
     },
   });
+
+  // Bell notification on web, grouped per conversation. Runs in the
+  // background so sending a message is never slowed down by it.
+  User.find({ _id: { $in: recipients } }).select('role')
+    .then((people) => Promise.all(people.map((person) => notifyNewMessage(person._id, {
+      senderName: req.user.name,
+      preview: text || conversation.lastMessage,
+      conversationId: String(conversation._id),
+      role: person.role,
+    }))))
+    .catch((error) => console.error('Unable to notify message recipients:', error.message));
 
   return res.status(201).json({ message });
 }

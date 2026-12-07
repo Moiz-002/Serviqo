@@ -70,11 +70,11 @@ export default function VerifyPage() {
         } catch {
           // The worker can upload the CNIC again from onboarding.
         }
-        router.push('/onboarding');
+        api.navigateAfterAuth('/onboarding');
       } else if (role === 'admin') {
-        router.push('/admin/dashboard');
+        api.navigateAfterAuth('/admin/dashboard');
       } else {
-        router.push('/customer/dashboard');
+        api.navigateAfterAuth('/customer/dashboard');
       }
     } catch (err) {
       setErrorMsg(err.message || t('auth.signup.errors.code'));

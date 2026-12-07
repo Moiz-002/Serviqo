@@ -289,6 +289,64 @@ async function markJobComplete(req, res) {
   return res.json({ message: 'Job marked as completed', job: completedJob });
 }
 
+const PROGRESS_MESSAGES = {
+  on_the_way: ['Worker is on the way', 'is on the way for'],
+  arrived: ['Worker has arrived', 'has arrived for'],
+  started: ['Work has started', 'started working on'],
+  work_done: ['Work finished', 'marked the work as done on'],
+};
+
+// PATCH /jobs/:jobId/progress { step, note? }  (assigned worker only)
+// Steps only move forward; the customer still confirms completion.
+async function updateJobProgress(req, res) {
+  const { step } = req.body || {};
+  const steps = Job.PROGRESS_STEPS;
+  if (!steps.includes(step)) {
+    return res.status(400).json({ error: `step must be one of: ${steps.join(', ')}` });
+  }
+  const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
+  const job = await Job.findById(req.params.jobId).select('title status customer assignedWorker progress');
+  if (!job) return res.status(404).json({ error: 'Job not found' });
+  if (String(job.assignedWorker) !== String(req.user._id)) {
+    return res.status(403).json({ error: 'Only the hired worker can update progress' });
+  }
+  if (job.status !== 'active') {
+    return res.status(400).json({ error: 'Progress can only be updated on an active job' });
+  }
+  const current = steps.indexOf(job.progress);
+  if (steps.indexOf(step) <= current) {
+    return res.status(409).json({ error: 'This step is already done', progress: job.progress });
+  }
+
+  // Atomic guard so two quick taps cannot both apply.
+  const allowedPrevious = [undefined, null, 'hired', ...steps.slice(0, steps.indexOf(step))];
+  const updated = await Job.findOneAndUpdate(
+    { _id: job._id, status: 'active', progress: { $in: allowedPrevious } },
+    {
+      $set: { progress: step },
+      $push: { progressHistory: { step, ...(note && { note }), at: new Date() } },
+    },
+    { new: true },
+  ).select('title status progress progressHistory customer assignedWorker');
+  if (!updated) return res.status(409).json({ error: 'Progress was already updated' });
+
+  const payload = {
+    jobId: String(job._id),
+    progress: updated.progress,
+    progressHistory: updated.progressHistory,
+  };
+  emitToUsers([job.customer, job.assignedWorker], 'job:progress', payload);
+  const [title, verb] = PROGRESS_MESSAGES[step];
+  await notifySafely(job.customer, {
+    type: 'job_progress',
+    title,
+    message: `${req.user.name || 'Your worker'} ${verb} "${job.title}".${step === 'work_done' ? ' Please check the work and mark the job complete.' : ''}${note ? ` Note: ${note}` : ''}`,
+    href: `/customer/job/${job._id}`,
+  });
+
+  return res.json({ message: 'Progress updated', ...payload });
+}
+
 module.exports = {
   createJob,
   getJobs,
@@ -298,4 +356,5 @@ module.exports = {
   updateJob,
   deleteJob,
   markJobComplete,
+  updateJobProgress,
 };

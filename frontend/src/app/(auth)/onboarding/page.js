@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ImagePlus,
   Lock,
+  Mic,
   Plus,
   Trash2,
   TrendingUp,
@@ -21,6 +22,7 @@ import { AuthShell, AuthCard, FieldError } from '@/components/auth/AuthShell';
 import Button from '@/components/ui/Button';
 import Chip, { fieldClass, textareaClass } from '@/components/ui/Chip';
 import VoiceInputButton from '@/components/a11y/VoiceInputButton';
+import VoiceRegistrationGuide from '@/components/auth/VoiceRegistrationGuide';
 import { CategoryIcon } from '@/config/job-category-icons';
 import { CATEGORIES, CITIES, DAYS_OF_WEEK, HOURS, RESPONSE_TIMES } from '@/config/worker-constants';
 import AutoText from '@/components/i18n/AutoText';
@@ -83,6 +85,10 @@ function reducer(state, action) {
       return { ...state, errors: action.errors };
     case 'step':
       return { ...state, step: action.step, errors: {} };
+    case 'addSkill':
+      return state.skills.includes(action.skill)
+        ? state
+        : { ...state, skills: [...state.skills, action.skill].slice(0, 12), errors: { ...state.errors, skills: null } };
     case 'toggleSkill': {
       const has = state.skills.includes(action.skill);
       return { ...state, skills: has ? state.skills.filter((s) => s !== action.skill) : [...state.skills, action.skill].slice(0, 12), errors: { ...state.errors, skills: null } };
@@ -196,6 +202,7 @@ export default function OnboardingPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [customSkill, setCustomSkill] = useState('');
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const headingRef = useRef(null);
   const previews = useRef([]);
 
@@ -254,6 +261,71 @@ export default function OnboardingPage() {
 
   const selectedCategory = CATEGORIES.find((c) => c.id === state.primaryCategory);
   const market = MARKET_RATES[state.primaryCategory];
+
+  // Voice-assisted profile: trade, skills, city, experience and rate are
+  // asked aloud in Urdu and filled from the spoken answers.
+  const voiceLanguage = isUrdu ? 'ur' : 'en';
+  const listJoin = (items, lang) => items.join(lang === 'ur' ? '، ' : ', ');
+  const voiceQuestions = [
+    {
+      id: 'category',
+      field: 'category',
+      prompt: {
+        ur: 'آپ کون سا کام کرتے ہیں؟ جیسے بجلی کا کام، پلمبنگ، بڑھئی، صفائی، اے سی، یا فریج اور واشنگ مشین کی مرمت۔',
+        en: 'What work do you do? For example electrical, plumbing, carpentry, cleaning, AC, or appliance repair.',
+      },
+      readback: (r) => {
+        const category = CATEGORIES.find((c) => c.id === r.value);
+        return { ur: tCategory(category?.name || r.value), en: category?.name || r.value };
+      },
+      accept: (r) => CATEGORIES.some((c) => c.id === r.value),
+      apply: (r) => {
+        if (r.value !== state.primaryCategory) {
+          dispatch({ type: 'merge', values: { primaryCategory: r.value, skills: [], errors: { ...state.errors, primaryCategory: null } } });
+        }
+      },
+    },
+    {
+      id: 'skills',
+      field: 'skills',
+      category: state.primaryCategory || undefined,
+      prompt: {
+        ur: 'آپ کون کون سے کام کر سکتے ہیں؟ کم از کم دو کام بتائیں۔',
+        en: 'Which jobs can you do? Please name at least two.',
+      },
+      readback: (r) => ({ ur: listJoin((r.values || []).map((skill) => tSkill(skill)), 'ur'), en: listJoin(r.values || [], 'en') }),
+      accept: (r) => (r.values || []).length > 0,
+      apply: (r) => {
+        (r.values || []).forEach((skill) => dispatch({ type: 'addSkill', skill }));
+      },
+    },
+    {
+      id: 'city',
+      field: 'city',
+      prompt: { ur: 'آپ کس شہر میں کام کرتے ہیں؟', en: 'Which city do you work in?' },
+      readback: (r) => ({ ur: tCity(r.value), en: r.value }),
+      apply: (r) => set('city', r.value),
+    },
+    {
+      id: 'experience',
+      field: 'experience',
+      prompt: { ur: 'آپ کتنے سال سے یہ کام کر رہے ہیں؟', en: 'How many years have you been doing this work?' },
+      readback: (r) => ({ ur: t(`onboarding.profile.exp.${r.value}`), en: t(`onboarding.profile.exp.${r.value}`) }),
+      apply: (r) => set('yearsExperience', r.value),
+    },
+    {
+      id: 'rate',
+      field: 'amount',
+      optional: true,
+      prompt: {
+        ur: 'ایک گھنٹے کے کام کے آپ کتنے روپے لیتے ہیں؟',
+        en: 'How many rupees do you charge for one hour of work?',
+      },
+      readback: (r) => ({ ur: formatMoney(r.value), en: formatMoney(r.value) }),
+      accept: (r) => r.value >= 100 && r.value <= 50000,
+      apply: (r) => set('hourlyRate', String(r.value)),
+    },
+  ];
 
   // ---- validation per step -------------------------------------------------
   const validate = () => {
@@ -379,12 +451,34 @@ export default function OnboardingPage() {
           <p role="alert" className="mb-4 rounded-2xl bg-red-50 p-4 font-bold text-red-800"><AutoText text={loadError} /></p>
         )}
 
+        <VoiceRegistrationGuide
+          open={voiceOpen}
+          onClose={() => setVoiceOpen(false)}
+          language={voiceLanguage}
+          questions={voiceQuestions}
+          onTypeInstead={() => setVoiceOpen(false)}
+        />
+
         <AuthCard>
           <form onSubmit={next} noValidate>
             {/* STEP 1 — PROFILE ------------------------------------------------ */}
             {state.step === 1 && (
               <div>
                 <StepHeading headingRef={headingRef} title={t('onboarding.profile.title')} body={t('onboarding.profile.body')} />
+
+                <button
+                  type="button"
+                  onClick={() => setVoiceOpen(true)}
+                  className="mt-6 flex w-full items-center gap-4 rounded-3xl bg-green-800 p-5 text-start text-white shadow-lg shadow-green-900/20 transition-colors hover:bg-green-900"
+                >
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15">
+                    <Mic className="h-7 w-7" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1">
+                    <span className="t-heading-sm block text-white">{t('onboarding.voice.title')}</span>
+                    <span className="mt-1 block text-green-50">{t('onboarding.voice.body')}</span>
+                  </span>
+                </button>
 
                 <div className="mt-7 flex flex-col items-center gap-3 text-center sm:flex-row sm:text-start">
                   <label htmlFor="avatar" className="relative flex h-28 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-green-500 bg-green-50 focus-within:border-green-800">

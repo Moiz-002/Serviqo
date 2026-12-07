@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ShieldCheck,
   ExternalLink,
@@ -11,9 +11,13 @@ import {
   Calendar,
   User,
   MapPin,
-  X
+  X,
+  Search,
+  RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import * as api from '@/lib/api';
+import { getRealtimeSocket } from '@/lib/realtime';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
 
 export default function WorkerVerificationPage() {
@@ -24,19 +28,97 @@ export default function WorkerVerificationPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [actionError, setActionError] = useState('');
+  const [query, setQuery] = useState('');
+  const [period, setPeriod] = useState('all');
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [refreshing, setRefreshing] = useState(false);
+  const [liveIds, setLiveIds] = useState(() => new Set());
+  // Time of the last load; "new" is measured against it, not the render clock.
+  const [now, setNow] = useState(0);
+
+  const submittedAt = (v) => new Date(v.submittedAt || v.cnicSubmittedAt || v.updatedAt || v.createdAt).getTime();
+
+  const load = useCallback(({ quiet = false } = {}) => api.getPendingVerifications()
+    .then((data) => {
+      setNow(Date.now());
+      const list = data.verifications || data.workers || [];
+      setVerifications((previous) => {
+        // Anything not in the previous list arrived while the page was open.
+        if (quiet && previous.length) {
+          const known = new Set(previous.map((v) => v._id));
+          const fresh = list.filter((v) => !known.has(v._id)).map((v) => v._id);
+          if (fresh.length) setLiveIds((ids) => new Set([...ids, ...fresh]));
+        }
+        return list;
+      });
+      setLoadError('');
+      return list;
+    })
+    .catch((error) => {
+      setLoadError(error.message || 'Unable to load pending verifications.');
+      return [];
+    })
+    .finally(() => {
+      setIsLoading(false);
+      setRefreshing(false);
+    }), []);
 
   useEffect(() => {
     let cancelled = false;
-    api.getPendingVerifications()
-      .then((data) => {
-        if (!cancelled) setVerifications(data.verifications || data.workers || []);
-      })
-      .catch((error) => {
-        if (!cancelled) setLoadError(error.message || 'Unable to load pending verifications.');
-      })
-      .finally(() => { if (!cancelled) setIsLoading(false); });
+    load().then((list) => {
+      if (cancelled) return;
+      // Deep link from the admin notification: /admin/verification?worker=<id>
+      const wanted = new URLSearchParams(window.location.search).get('worker');
+      const match = wanted && list.find((v) => String(v._id) === wanted);
+      if (match) setSelectedVerification(match);
+    });
     return () => { cancelled = true; };
-  }, []);
+  }, [load]);
+
+  // A worker submitted documents: refresh the queue live.
+  useEffect(() => {
+    const socket = getRealtimeSocket();
+    const onNotification = (notification) => {
+      if (notification?.type === 'worker_verification_submitted') {
+        setRefreshing(true);
+        load({ quiet: true });
+      }
+    };
+    socket.on('notification:created', onNotification);
+    return () => socket.off('notification:created', onNotification);
+  }, [load]);
+
+  const categories = useMemo(
+    () => [...new Set(verifications.map((v) => v.serviceCategory).filter(Boolean))].sort(),
+    [verifications],
+  );
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const counts = useMemo(() => {
+    return {
+      all: verifications.length,
+      new: verifications.filter((v) => now - submittedAt(v) <= DAY || liveIds.has(v._id)).length,
+      week: verifications.filter((v) => now - submittedAt(v) <= 7 * DAY).length,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verifications, liveIds, now]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return verifications
+      .filter((v) => {
+        if (period === 'new' && !(now - submittedAt(v) <= DAY || liveIds.has(v._id))) return false;
+        if (period === 'week' && now - submittedAt(v) > 7 * DAY) return false;
+        if (category && v.serviceCategory !== category) return false;
+        if (!q) return true;
+        return [v.name, v.phone, v.city, v.email].some((field) => String(field || '').toLowerCase().includes(q));
+      })
+      .sort((a, b) => (sort === 'newest' ? submittedAt(b) - submittedAt(a) : submittedAt(a) - submittedAt(b)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verifications, query, period, category, sort, liveIds, now]);
+
+  const isNew = (v) => liveIds.has(v._id) || now - submittedAt(v) <= DAY;
 
   if (isLoading) return <PageDataSkeleton label="Loading worker verifications" rows={4} />;
 
@@ -94,16 +176,80 @@ export default function WorkerVerificationPage() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
         <div className="xl:col-span-2 space-y-4">
           <div className="bg-white rounded-[32px] border border-neutral-200 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-neutral-900">Pending Requests</h2>
-              <span className="px-3 py-1 bg-green-50 text-green-800 text-xs font-bold rounded-full">
-                {verifications.length} PENDING
-              </span>
+            <div className="p-6 border-b border-neutral-100 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-neutral-900">Pending Requests</h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setRefreshing(true); load({ quiet: true }); }}
+                    disabled={refreshing}
+                    aria-label="Refresh pending requests"
+                    className="rounded-xl p-2 text-neutral-500 hover:bg-neutral-100 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  </button>
+                  <span className="px-3 py-1 bg-green-50 text-green-800 text-xs font-bold rounded-full">
+                    {verifications.length} PENDING
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by submission date">
+                {[
+                  { id: 'new', label: 'New (24h)', count: counts.new },
+                  { id: 'week', label: 'This week', count: counts.week },
+                  { id: 'all', label: 'All', count: counts.all },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={period === chip.id}
+                    onClick={() => setPeriod(chip.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${period === chip.id ? 'border-green-800 bg-green-800 text-white' : 'border-neutral-200 text-neutral-600 hover:border-green-200'}`}
+                  >
+                    {chip.id === 'new' && <Sparkles className="h-3.5 w-3.5" />}
+                    {chip.label}
+                    <span className={`rounded-full px-1.5 ${period === chip.id ? 'bg-white/20' : 'bg-neutral-100'}`}>{chip.count}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
+                <label className="relative">
+                  <span className="sr-only">Search pending workers</span>
+                  <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search name, phone or city"
+                    className="w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2.5 pe-3 ps-9 text-sm outline-none focus:border-primary"
+                  />
+                </label>
+                <select
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  aria-label="Filter by skill"
+                  className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm outline-none focus:border-primary"
+                >
+                  <option value="">All skills</option>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value)}
+                  aria-label="Sort requests"
+                  className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm outline-none focus:border-primary"
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
+              </div>
             </div>
             <div className="divide-y divide-neutral-100">
               {verifications.length === 0 ? (
                 <div className="p-12 text-center text-neutral-400">No pending verifications.</div>
-              ) : verifications.map((verification) => (
+              ) : visible.length === 0 ? (
+                <div className="p-12 text-center text-neutral-400">No requests match these filters.</div>
+              ) : visible.map((verification) => (
                 <div
                   key={verification._id}
                   className={`p-6 hover:bg-neutral-50 transition-all cursor-pointer group ${
@@ -121,16 +267,19 @@ export default function WorkerVerificationPage() {
                         )}
                       </div>
                       <div>
-                        <h3 className="text-sm font-bold text-neutral-900 group-hover:text-green-800 transition-colors">
+                        <h3 className="flex items-center gap-2 text-sm font-bold text-neutral-900 group-hover:text-green-800 transition-colors">
                           {verification.name}
+                          {isNew(verification) && (
+                            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-neutral-900">New</span>
+                          )}
                         </h3>
                         <p className="text-xs text-neutral-500">{verification.serviceCategory || verification.phone}</p>
                       </div>
                     </div>
                     <div className="text-end">
-                      <p className="text-xs font-medium text-neutral-400">Submitted on</p>
+                      <p className="text-xs font-medium text-neutral-400">Submitted</p>
                       <p className="text-xs font-bold text-neutral-900">
-                        {verification.createdAt ? new Date(verification.createdAt).toLocaleDateString() : '—'}
+                        {new Date(submittedAt(verification)).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                       </p>
                     </div>
                   </div>
