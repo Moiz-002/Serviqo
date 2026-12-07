@@ -65,6 +65,13 @@ test('push delivery stringifies data and removes invalid registration tokens', a
     nested: '{"id":4}',
   });
   assert.equal(sentPayloads[0].notification.title, 'Hello');
+  // Branded: Serviqo logo icon tinted brand green, on the high-importance channel.
+  assert.deepEqual(sentPayloads[0].android.notification, {
+    sound: 'default',
+    channelId: 'serviqo_default',
+    icon: 'ic_stat_serviqo',
+    color: '#0E4B35',
+  });
   assert.equal(updates.mock.calls.length, 1);
   assert.deepEqual(updates.mock.calls[0].arguments[1].$pull.fcmTokens.token.$in, ['dead-token']);
 });

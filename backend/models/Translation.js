@@ -8,6 +8,8 @@ const translationSchema = new Schema({
   target: { type: String, enum: ['ur', 'en'], required: true },
   translated: { type: String, required: true },
   hits: { type: Number, default: 0 },
+  // Prompt revision that produced it (2 = place names written in Urdu).
+  revision: { type: Number, default: 1 },
 }, { timestamps: true });
 
 module.exports = model('Translation', translationSchema);

@@ -60,7 +60,7 @@
   {
     "figure": 11, "caption": "Customer proposal review on the web",
     "images": [["fig-4-11-web-proposals.png", "Proposal panel showing the worker’s price, expected duration, description and customer actions."]],
-    "sections": [["4.5.13", "Proposal Review and Negotiation", "The proposals panel shows the worker’s proposed amount, expected duration, and description of the work. The customer can review the offer, use the available messaging or negotiation controls, and decide whether to hire. Figure 4.11 shows a pending offer."]]
+    "sections": [["4.5.13", "Proposal Review and Negotiation", "The proposals panel shows the worker’s proposed amount, expected duration, and description of the work. The customer can open a conversation to discuss the terms, then accept or decline the offer. Figure 4.11 shows a pending offer."]]
   },
   {
     "figure": 12, "caption": "Customer view of the job progress timeline on the web",
@@ -152,7 +152,7 @@
   {
     "figure": 29, "caption": "Mobile account workflows: (a) recovery and (b) worker setup",
     "layout": "pair",
-    "images": [["fig-4-29a-mobile-password-recovery.png", "Flutter password-recovery request with the registered phone number field."], ["fig-4-29b-mobile-worker-setup.png", "Flutter worker setup showing the first step of the professional profile wizard."]],
+    "images": [["fig-4-29a-mobile-password-recovery.png", "Flutter password-recovery request with the email or phone field."], ["fig-4-29b-mobile-worker-setup.png", "Flutter worker setup showing the initial service category choices."]],
     "sections": [["4.5.31", "Mobile Recovery and Worker Setup", "The mobile recovery form starts the process of resetting a password. The worker setup wizard separately collects details for a worker’s professional profile. Figure 4.29 shows the entry screen for each flow."]]
   },
   {

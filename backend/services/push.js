@@ -72,10 +72,26 @@ async function sendPushToUsers(userIds, { title = '', body = '', data = {} } = {
     tokens: [],
     notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 500) },
     data: stringData(data),
-    android: { priority: 'high', notification: { sound: 'default', channelId: 'serviqo_default' } },
+    // Branded: the Serviqo logo (white silhouette shipped in the app as
+    // drawable/ic_stat_serviqo) tinted with the brand green.
+    android: {
+      priority: 'high',
+      notification: {
+        sound: 'default',
+        channelId: 'serviqo_default',
+        icon: 'ic_stat_serviqo',
+        color: BRAND_COLOR,
+      },
+    },
     apns: { payload: { aps: { sound: 'default' } } },
     ...(process.env.FCM_WEB_APP_URL && {
-      webpush: { fcmOptions: { link: process.env.FCM_WEB_APP_URL } },
+      webpush: {
+        notification: {
+          icon: `${webAppUrl()}/serviqo_favicon.png`,
+          badge: `${webAppUrl()}/serviqo_favicon.png`,
+        },
+        fcmOptions: { link: process.env.FCM_WEB_APP_URL },
+      },
     }),
   };
   let sent = 0;
@@ -103,6 +119,16 @@ async function sendPushToUsers(userIds, { title = '', body = '', data = {} } = {
     );
   }
   return { sent, failed };
+}
+
+const BRAND_COLOR = '#0E4B35';
+
+function webAppUrl() {
+  try {
+    return new URL(process.env.FCM_WEB_APP_URL).origin;
+  } catch {
+    return '';
+  }
 }
 
 function pushSafely(userIds, payload) {

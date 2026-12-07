@@ -252,7 +252,7 @@ void main() {
       if (entry.key == 'fig-4-33a-mobile-recommendations') {
         await tester.tap(find.text('Find Recommended Workers'));
         await tester.pumpAndSettle();
-        expect(find.text('Ahmed Khan'), findsOneWidget);
+        expect(find.text('1. Ahmed Khan'), findsOneWidget);
       }
       if (entry.key == 'fig-4-40a-mobile-pricing') {
         await tester.scrollUntilVisible(find.text('Pricing Advisor'), 250,

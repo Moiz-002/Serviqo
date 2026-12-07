@@ -13,6 +13,10 @@ const MAX_TEXT_CHARS = 2000;
 const BATCH_SIZE = 20;
 const BATCH_CHAR_BUDGET = 12000;
 const TIMEOUT_MS = 28000;
+// Bump when the translation prompt changes in a way that should redo cached
+// results that came back untranslated (e.g. revision 2 writes place names
+// such as "Gulberg, Lahore" in Urdu script instead of leaving them in English).
+const REVISION = 2;
 
 const cacheKey = (target, text) => crypto.createHash('sha256').update(`${target}\u0000${text}`).digest('hex');
 
@@ -52,7 +56,11 @@ async function translateTexts(texts, target = 'ur') {
   if (!pending.length) return { translations: result, translatedCount: 0, failed: 0 };
 
   const keys = new Map(pending.map((text) => [text, cacheKey(target, text)]));
-  const cached = await Translation.find({ key: { $in: [...keys.values()] } }).select('key translated').lean();
+  const rows = await Translation.find({ key: { $in: [...keys.values()] } }).select('key translated revision').lean();
+  // An older-revision result that is still untranslated (e.g. a location
+  // left in English) is redone once with the current prompt.
+  const stale = (row) => (row.revision || 1) < REVISION && needsTranslation(row.translated, target);
+  const cached = rows.filter((row) => !stale(row));
   const byKey = new Map(cached.map((row) => [row.key, row.translated]));
   if (cached.length) {
     Translation.updateMany({ key: { $in: cached.map((row) => row.key) } }, { $inc: { hits: 1 } }).catch(() => {});
@@ -80,7 +88,10 @@ async function translateTexts(texts, target = 'ur') {
         await Translation.bulkWrite(docs.map((row) => ({
           updateOne: {
             filter: { key: keys.get(row.text) },
-            update: { $setOnInsert: { key: keys.get(row.text), target, translated: row.translated } },
+            update: {
+              $setOnInsert: { key: keys.get(row.text), target },
+              $set: { translated: row.translated, revision: REVISION },
+            },
             upsert: true,
           },
         })), { ordered: false }).catch(() => {});
