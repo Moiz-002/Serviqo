@@ -28,8 +28,8 @@ const StatCard = ({ icon: Icon, label, value, colorClass }) => (
       </div>
     </div>
     <div className="mt-4">
-      <p className="text-xs font-black text-text-tertiary uppercase tracking-[0.15em]">{label}</p>
-      <p className="text-3xl font-black text-text-primary mt-1">{value}</p>
+      <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider">{label}</p>
+      <p className="text-3xl font-bold text-text-primary mt-1">{value}</p>
     </div>
   </Card>
 );
@@ -91,7 +91,7 @@ export default function CustomerDashboard() {
       )}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-black text-text-primary tracking-tight">
+          <h1 className="text-3xl font-bold text-text-primary tracking-tight">
             {firstName ? t('customerDashboard.hello', { name: firstName }) : t('customerDashboard.helloNoName')}
           </h1>
           <p className="text-text-secondary mt-1 font-medium text-lg">{t('customerDashboard.subtitle')}</p>
@@ -115,7 +115,7 @@ export default function CustomerDashboard() {
         <div className="lg:col-span-2 space-y-6">
           <Card className="p-0 border-neutral-200/60 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
-              <h2 className="text-lg font-black text-text-primary uppercase tracking-tight">{t('customerDashboard.recent')}</h2>
+              <h2 className="text-lg font-bold text-text-primary uppercase tracking-tight">{t('customerDashboard.recent')}</h2>
               <Link href="/customer/my-jobs" className="text-primary text-sm font-bold hover:underline flex items-center gap-1">
                 {t('customerDashboard.viewAll')} <ChevronRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
               </Link>
@@ -136,13 +136,13 @@ export default function CustomerDashboard() {
                     className="p-6 hover:bg-neutral-50 transition-colors flex items-center justify-between gap-4 group"
                   >
                     <div className="min-w-0">
-                      <AutoText as="h3" className="font-black text-text-primary text-lg group-hover:text-primary transition-colors" text={job.title} />
+                      <AutoText as="h3" className="font-bold text-text-primary text-lg group-hover:text-primary transition-colors" text={job.title} />
                       <div className="flex flex-wrap items-center gap-3 mt-1">
                         <span className="text-xs text-text-tertiary font-bold flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-green-700" aria-hidden="true" /> {tCity(job.location?.city || '')}
                         </span>
                         <span className="text-xs text-neutral-300" aria-hidden="true">•</span>
-                        <span className="text-xs font-black text-green-700">
+                        <span className="text-xs font-bold text-green-700">
                           {t('customerDashboard.offers', { count: job.totalBids || 0 })}
                         </span>
                         <span className="text-xs text-neutral-300" aria-hidden="true">•</span>
@@ -156,12 +156,12 @@ export default function CustomerDashboard() {
             )}
           </Card>
 
-          <div className="bg-green-900 text-white rounded-[2rem] p-8 md:p-10 shadow-2xl border border-green-900">
-            <h3 className="!text-white text-2xl md:text-3xl font-black mb-6 tracking-tight">{t('customerDashboard.tipsTitle')}</h3>
+          <div className="bg-green-900 text-white rounded-2xl p-8 md:p-10 shadow-lg border border-green-900">
+            <h3 className="!text-white text-2xl md:text-3xl font-bold mb-6 tracking-tight">{t('customerDashboard.tipsTitle')}</h3>
             <ol className="space-y-6">
               {[1, 2, 3].map((n) => (
                 <li key={n} className="flex gap-5">
-                  <div className="w-8 h-8 rounded-xl bg-accent text-neutral-900 flex items-center justify-center text-sm font-black shrink-0">{n}</div>
+                  <div className="w-8 h-8 rounded-xl bg-accent text-neutral-900 flex items-center justify-center text-sm font-bold shrink-0">{n}</div>
                   <div>
                     <p className="text-base text-green-50 font-bold">{t(`customerDashboard.tip${n}`)}</p>
                     <p className="text-sm text-green-200 mt-1">{t(`customerDashboard.tip${n}Body`)}</p>
@@ -174,7 +174,7 @@ export default function CustomerDashboard() {
 
         <div className="space-y-6">
           <Card className="p-6 border-neutral-200/60 shadow-sm">
-            <h3 className="text-lg font-black text-text-primary mb-6 flex items-center gap-2 uppercase tracking-tight">
+            <h3 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-2 uppercase tracking-tight">
               <Bell className="w-5 h-5 text-success" aria-hidden="true" />
               {t('notifications.title')}
             </h3>
@@ -186,9 +186,9 @@ export default function CustomerDashboard() {
                   <Link key={n._id} href={n.href || '/customer/notifications'} className="flex gap-4 group">
                     <div className={`w-2 h-2 rounded-full mt-2 shrink-0 ${n.read ? 'bg-neutral-300' : 'bg-primary'}`} aria-hidden="true" />
                     <div className="min-w-0">
-                      <AutoText as="p" className="text-sm font-black text-text-primary group-hover:text-primary transition-colors" text={n.title} />
+                      <AutoText as="p" className="text-sm font-bold text-text-primary group-hover:text-primary transition-colors" text={n.title} />
                       <AutoText as="p" className="text-xs text-text-secondary mt-1 leading-relaxed font-medium" text={n.message} />
-                      <span className="text-[10px] font-black text-text-tertiary mt-2 block">{formatDate(n.createdAt)}</span>
+                      <span className="text-xs font-bold text-text-tertiary mt-2 block">{formatDate(n.createdAt)}</span>
                     </div>
                   </Link>
                 ))}
@@ -196,15 +196,15 @@ export default function CustomerDashboard() {
             )}
             <Link
               href="/customer/notifications"
-              className="block w-full mt-8 py-3 text-center text-xs font-black uppercase tracking-widest text-primary hover:bg-primary-subtle rounded-xl transition-all border border-primary/10"
+              className="block w-full mt-8 py-3 text-center text-xs font-bold uppercase tracking-widest text-primary hover:bg-primary-subtle rounded-xl transition-all border border-primary/10"
             >
               {t('notifications.viewAll')}
             </Link>
           </Card>
 
-          <Card className="p-8 bg-accent text-neutral-900 border-none shadow-2xl shadow-accent/20">
+          <Card className="p-8 bg-accent text-neutral-900 border-none shadow-lg shadow-accent/20">
             <ShieldCheck className="w-8 h-8" aria-hidden="true" />
-            <h4 className="mt-3 font-black text-xl tracking-tight">{t('customerDashboard.safetyTitle')}</h4>
+            <h4 className="mt-3 font-bold text-xl tracking-tight">{t('customerDashboard.safetyTitle')}</h4>
             <p className="text-sm text-neutral-900/80 mt-3 leading-relaxed font-bold">{t('customerDashboard.safetyBody')}</p>
           </Card>
         </div>

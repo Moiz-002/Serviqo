@@ -14,6 +14,7 @@ import {
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
 
+import { toast } from '@/components/ui/ToastProvider';
 const OPEN_STATUSES = ['open', 'under-review'];
 
 const STATUS_STYLE = {
@@ -50,6 +51,7 @@ function DisputeActions({ dispute, onUpdated }) {
     try {
       const data = await api.resolveDispute(dispute._id, { status, resolution: note.trim() || undefined });
       onUpdated(data.dispute);
+      toast.success({ 'under-review': 'Dispute moved to review.', resolved: 'Dispute resolved.', dismissed: 'Dispute dismissed.' }[status] || 'Dispute updated.');
     } catch (err) {
       setError(err.message || 'Could not update this dispute.');
     } finally {
@@ -157,7 +159,7 @@ export default function DisputeManagementPage() {
         )}
       </div>
 
-      <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex gap-2">
             {[['open', 'Needs action'], ['closed', 'Closed']].map(([value, label]) => (
@@ -203,7 +205,7 @@ export default function DisputeManagementPage() {
                     <div className="space-y-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-3">
                         <h3 className="text-base font-bold text-neutral-900">{dispute.reason || 'Dispute'}</h3>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${STATUS_STYLE[status]}`}>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${STATUS_STYLE[status]}`}>
                           {STATUS_LABEL[status] || status}
                         </span>
                       </div>

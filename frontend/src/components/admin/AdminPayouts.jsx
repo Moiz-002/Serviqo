@@ -41,7 +41,7 @@ export default function AdminPayouts() {
   };
 
   return (
-    <div id="withdrawals" className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden scroll-mt-24">
+    <div id="withdrawals" className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden scroll-mt-24">
       <div className="p-5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-neutral-900">Worker withdrawals</h2>

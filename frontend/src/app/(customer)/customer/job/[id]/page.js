@@ -17,7 +17,7 @@ import {
   ChevronRight,
   Trash2,
   Send,
-  Sparkles,
+  UserRoundCheck,
   ThumbsUp,
   ThumbsDown,
   RefreshCw,
@@ -97,7 +97,7 @@ function BidCard({ bid, jobId, jobStatus, acceptedBidId, pricingEstimate, onAcce
                 {t(bid.estimatedDays === 1 ? 'jobPage.oneDay' : 'jobPage.days', { count: bid.estimatedDays })}
               </div>
             )}
-            <div className="text-lg font-black text-green-700">
+            <div className="text-lg font-bold text-green-700">
               {formatMoney(bid.amount)}
             </div>
             <BidGuidanceBadge amount={bid.amount} estimate={pricingEstimate} />
@@ -260,7 +260,7 @@ export default function JobDetailPage({ params }) {
     setActionMessage('');
     try {
       await api.acceptBid(bidId);
-      setActionMessage({ ok: true, text: t('jobPage.bidAccepted') });
+      showToast(t('toasts.offerAccepted'), 'success');
       const [jobData, bidsData] = await Promise.all([
         api.getJobById(id),
         api.getJobBids(id),
@@ -279,6 +279,7 @@ export default function JobDetailPage({ params }) {
     setActionMessage('');
     try {
       await api.rejectBid(bidId);
+      showToast(t('toasts.offerDeclined'), 'info');
       const bidsData = await api.getJobBids(id);
       setBids(bidsData.bids || []);
     } catch (err) {
@@ -293,6 +294,7 @@ export default function JobDetailPage({ params }) {
     try {
       await api.submitPricingFeedback(id, rating);
       setPricingFeedback(rating);
+      showToast(t('toasts.feedbackThanks'), 'success');
     } catch (err) {
       showToast(err.message || t('jobPage.pricingFeedbackFailed'), 'error');
     } finally {
@@ -338,6 +340,7 @@ export default function JobDetailPage({ params }) {
     setActionMessage('');
     try {
       await api.deleteJob(id);
+      showToast(t('toasts.jobDeleted'), 'success');
       router.push('/customer/my-jobs');
     } catch (err) {
       setActionMessage({ ok: false, text: err.message || t('jobPage.deleteFailed') });
@@ -351,7 +354,7 @@ export default function JobDetailPage({ params }) {
     try {
       const data = await api.completeJob(id);
       setJob(data.job || data);
-      setActionMessage({ ok: true, text: t('jobPage.markedComplete') });
+      showToast(t('toasts.jobCompleted'), 'success');
     } catch (err) {
       setActionMessage({ ok: false, text: err.message || t('jobPage.completeFailed') });
     } finally {
@@ -424,7 +427,7 @@ export default function JobDetailPage({ params }) {
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-neutral-400 uppercase tracking-widest mb-1">{tCategory(job.category)}</p>
-              <AutoText as="h1" className="text-2xl font-black text-neutral-900" text={job.title} />
+              <AutoText as="h1" className="text-2xl font-bold text-neutral-900" text={job.title} />
             </div>
             <span className={`shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border ${statusCfg.color}`}>
               {t(statusCfg.label)}
@@ -478,7 +481,7 @@ export default function JobDetailPage({ params }) {
           {job.status === 'completed' && job.assignedWorker && !reviewSubmitted && (
             <form onSubmit={handleReviewSubmit} className="mt-8 rounded-2xl border border-primary/15 bg-primary-subtle/40 p-5 md:p-6">
               <div className="flex flex-col gap-1">
-                <h2 className="text-lg font-black text-text-primary">{t('jobPage.experienceTitle')}</h2>
+                <h2 className="text-lg font-bold text-text-primary">{t('jobPage.experienceTitle')}</h2>
                 <p className="text-sm font-medium text-text-secondary">
                   {t('jobPage.experienceBody', { name: job.assignedWorker.name || t('payments.worker') })}
                 </p>
@@ -529,7 +532,7 @@ export default function JobDetailPage({ params }) {
 
           {job.status === 'completed' && (reviewSubmitted || job.review) && (
             <div className="mt-8 rounded-2xl border border-success/20 bg-success-light p-5">
-              <h2 className="text-lg font-black text-text-primary">{t('jobPage.reviewSubmitted')}</h2>
+              <h2 className="text-lg font-bold text-text-primary">{t('jobPage.reviewSubmitted')}</h2>
               <div className="mt-2 flex items-center gap-1" aria-label={t('jobPage.outOfFive', { count: job.review?.rating || reviewRating })}>
                 {[1, 2, 3, 4, 5].map((rating) => (
                   <Star key={rating} className={`h-5 w-5 ${rating <= (job.review?.rating || reviewRating) ? 'fill-warning text-warning' : 'text-neutral-300'}`} />
@@ -593,17 +596,17 @@ export default function JobDetailPage({ params }) {
       />
 
       {job.status === 'open' && (
-        <section className="overflow-hidden rounded-3xl border border-green-100 bg-white shadow-lg shadow-green-900/5" aria-labelledby="worker-recommendations-heading">
+        <section className="overflow-hidden rounded-2xl border border-green-100 bg-white shadow-sm" aria-labelledby="worker-recommendations-heading">
           <div className="flex flex-col gap-4 border-b border-green-100 bg-green-50 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-green-800 p-3 text-white shadow-lg shadow-green-800/20">
-                <Sparkles className="h-6 w-6" aria-hidden="true" />
+              <div className="rounded-xl bg-green-800 p-3 text-white">
+                <UserRoundCheck className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-green-700">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-green-700">
                   {t('jobPage.recEyebrow')}
                 </p>
-                <h2 id="worker-recommendations-heading" className="mt-1 text-xl font-black tracking-tight text-neutral-900 sm:text-2xl">
+                <h2 id="worker-recommendations-heading" className="mt-1 text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl">
                   {t('jobPage.recTitle')}
                 </h2>
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-600">
@@ -687,7 +690,7 @@ export default function JobDetailPage({ params }) {
                 }}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl !bg-primary px-6 py-3 text-sm font-bold text-white shadow-md shadow-primary/20 transition hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-200"
               >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <UserRoundCheck className="h-4 w-4" aria-hidden="true" />
                 {t('jobPage.findWorkers')}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
               </button>
@@ -740,7 +743,7 @@ export default function JobDetailPage({ params }) {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <span className="mb-1 inline-flex rounded-full bg-green-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-green-700">
+                              <span className="mb-1 inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-green-700">
                                 {t('jobPage.matchN', { n: index + 1 })}
                               </span>
                               <Link href={`/workers/${workerId}`} className="font-bold text-neutral-900 hover:text-green-700 hover:underline">
@@ -751,8 +754,8 @@ export default function JobDetailPage({ params }) {
                               </p>
                             </div>
                             <div className="rounded-xl bg-green-50 px-3 py-2 text-start sm:text-end">
-                              <span className="text-xl font-black text-green-700">{Math.round(score)}%</span>
-                              <p className="text-[10px] font-bold uppercase tracking-wide text-green-800">{t('jobPage.fitScore')}</p>
+                              <span className="text-xl font-bold text-green-700">{Math.round(score)}%</span>
+                              <p className="text-xs font-bold uppercase tracking-wide text-green-800">{t('jobPage.fitScore')}</p>
                             </div>
                           </div>
 

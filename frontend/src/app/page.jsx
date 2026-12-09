@@ -33,8 +33,9 @@ import SiteFooter from '@/components/site/SiteFooter';
 import Button from '@/components/ui/Button';
 import Chip, { fieldClass } from '@/components/ui/Chip';
 import ListenButton from '@/components/a11y/ListenButton';
-import { CategoryIcon, getJobCategoryIcon } from '@/config/job-category-icons';
+import { CategoryBadge, CategoryIcon, getJobCategoryIcon } from '@/config/job-category-icons';
 import { CATEGORIES, CITIES } from '@/config/worker-constants';
+import { Reveal, Stagger, StaggerItem } from '@/components/motion/Reveal';
 
 const CATEGORY_PHOTOS = {
   Electrical: '/electrician_image.png',
@@ -50,7 +51,7 @@ const CATEGORY_PHOTOS = {
 // ---------------------------------------------------------------------------
 function PathCard({ icon: Icon, title, body, cta, href, variant }) {
   return (
-    <div className="flex flex-col rounded-3xl border border-neutral-200 bg-white p-5 sm:p-6">
+    <div className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6">
       <div className="flex flex-1 items-start gap-4">
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-800">
           <Icon className="h-6 w-6" aria-hidden="true" />
@@ -70,8 +71,8 @@ function PathCard({ icon: Icon, title, body, cta, href, variant }) {
 function HeroPreview() {
   const { t, tCategory, tCity } = useLanguage();
   return (
-    <div className="relative hidden lg:block" aria-hidden="true">
-      <div className="relative h-[500px] overflow-hidden rounded-3xl xl:h-[540px]">
+    <div className="animate-in zoom-in-95 relative hidden lg:block" style={{ animationDelay: '120ms' }} aria-hidden="true">
+      <div className="relative h-[500px] overflow-hidden rounded-2xl xl:h-[540px]">
         <Image
           src="/plumbing_image.png"
           alt=""
@@ -81,7 +82,7 @@ function HeroPreview() {
           className="object-cover"
         />
       </div>
-      <div className="absolute inset-x-6 bottom-0 translate-y-1/3 rounded-3xl border border-neutral-200 bg-white p-5 shadow-medium xl:inset-x-10">
+      <div className="animate-in slide-in-from-bottom-4 absolute inset-x-6 bottom-0 translate-y-1/3 rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_18px_40px_-20px_rgba(8,55,42,0.4)] xl:inset-x-10" style={{ animationDelay: '320ms' }}>
         <div className="flex items-start justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">
             <Wrench className="h-4 w-4" /> {tCategory('Plumbing')}
@@ -107,16 +108,16 @@ function Hero({ user }) {
     <section className="bg-green-50">
       <div className="container-rr grid grid-cols-1 items-start gap-10 pb-16 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.94fr)] lg:gap-14 lg:pb-28 lg:pt-12 xl:gap-20">
         <div>
-          <p className="inline-flex items-center gap-2 font-bold text-green-800">
+          <p className="animate-in slide-in-from-bottom-2 inline-flex items-center gap-2 font-bold text-green-800">
             <MapPin className="h-5 w-5" aria-hidden="true" /> {t('landing.hero.eyebrow')}
           </p>
-          <h1 className="t-display mt-3">
+          <h1 className="animate-in slide-in-from-bottom-4 t-display mt-3" style={{ animationDelay: '60ms' }}>
             <span className="block text-text">{t('landing.hero.line1')}</span>
             <span className="block text-green-800">{t('landing.hero.line2')}</span>
           </h1>
-          <p className="t-body-lg mt-4 max-w-[640px] text-neutral-600">{t('landing.hero.body')}</p>
+          <p className="animate-in slide-in-from-bottom-4 t-body-lg mt-4 max-w-[640px] text-neutral-600" style={{ animationDelay: '120ms' }}>{t('landing.hero.body')}</p>
 
-          <div className="mt-8 grid max-w-[760px] gap-4 sm:grid-cols-2">
+          <div className="animate-in slide-in-from-bottom-4 mt-8 grid max-w-[760px] gap-4 sm:grid-cols-2" style={{ animationDelay: '180ms' }}>
             <PathCard
               icon={ClipboardList}
               title={t('landing.hero.hireTitle')}
@@ -162,9 +163,9 @@ function TrustStrip() {
   ];
   return (
     <section className="container-rr pt-12 lg:pt-24">
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+      <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
         {items.map(({ key, Icon }) => (
-          <li key={key} className="flex items-center gap-4 rounded-3xl border border-neutral-200 bg-white p-5">
+          <StaggerItem key={key} className="flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-5">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-800">
               <Icon className="h-6 w-6" aria-hidden="true" />
             </span>
@@ -172,9 +173,9 @@ function TrustStrip() {
               <p className="t-label">{t(`landing.trust.${key}`)}</p>
               <p className="t-body-sm mt-0.5 text-neutral-600">{t(`landing.trust.${key}Body`)}</p>
             </div>
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
     </section>
   );
 }
@@ -196,14 +197,14 @@ function Services({ user }) {
           {t('nav.browseJobs')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
-      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
+      <Stagger className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
         {CATEGORIES.map((category) => {
           return (
-            <li key={category.id}>
+            <StaggerItem key={category.id}>
               <Link
                 href={base}
                 aria-label={t('landing.services.cta', { service: tCategory(category.name) })}
-                className="group flex h-full flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white transition-colors hover:border-green-500 hover:bg-green-50"
+                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:border-green-300 hover:shadow-[0_16px_32px_-18px_rgba(8,55,42,0.45)] motion-reduce:hover:translate-y-0"
               >
                 <span className="relative block aspect-[4/3] overflow-hidden bg-neutral-75">
                   <Image
@@ -215,17 +216,17 @@ function Services({ user }) {
                   />
                 </span>
                 <span className="flex flex-1 flex-col gap-1 p-4">
-                  <span className="flex items-center gap-2 font-bold sm:text-lg">
-                    <CategoryIcon category={category.name} className="h-5 w-5 shrink-0 text-green-800" strokeWidth={1.8} aria-hidden="true" />
+                  <span className="flex items-center gap-2.5 font-bold sm:text-lg">
+                    <CategoryBadge category={category.name} size="sm" />
                     {tCategory(category.name)}
                   </span>
                   <span className="t-body-sm text-neutral-600">{t(`categories.desc.${category.name}`)}</span>
                 </span>
               </Link>
-            </li>
+            </StaggerItem>
           );
         })}
-      </ul>
+      </Stagger>
     </section>
   );
 }
@@ -241,11 +242,11 @@ function HowItWorks() {
     <section id="how" className="container-rr scroll-mt-28 pt-12 lg:pt-20" aria-labelledby="how-h">
       <p className="font-bold text-green-800">{t('landing.customers.eyebrow')}</p>
       <h2 id="how-h" className="t-heading-xl mt-1">{t('landing.customers.title')}</h2>
-      <ol className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+      <Stagger as="ol" stagger={0.1} className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
         {steps.map((step, index) => {
           const Icon = icons[index];
           return (
-            <li key={step.title} className="relative flex items-center gap-4 rounded-3xl border border-neutral-200 bg-white p-5 lg:min-h-[230px] lg:flex-col lg:items-start lg:gap-10 lg:p-7">
+            <StaggerItem key={step.title} className="relative flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-5 lg:min-h-[230px] lg:flex-col lg:items-start lg:gap-10 lg:p-7">
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-800 lg:h-16 lg:w-16">
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
@@ -256,10 +257,10 @@ function HowItWorks() {
                 </h3>
                 <p className="t-body-sm mt-1 text-neutral-600 lg:mt-2 lg:text-base">{step.body}</p>
               </div>
-            </li>
+            </StaggerItem>
           );
         })}
-      </ol>
+      </Stagger>
     </section>
   );
 }
@@ -283,7 +284,7 @@ function WorkSearch() {
   };
 
   return (
-    <form onSubmit={submit} className="h-fit rounded-3xl border border-neutral-200 bg-white p-5 sm:p-8">
+    <form onSubmit={submit} className="h-fit rounded-2xl border border-neutral-200 bg-white p-5 sm:p-8">
       <h3 className="t-heading-md flex items-center gap-3">
         <Search className="h-6 w-6 text-green-800" aria-hidden="true" /> {t('landing.workers.searchTitle')}
       </h3>
@@ -323,7 +324,7 @@ function ForWorkers() {
     { key: 'near', Icon: MapPin },
   ];
   return (
-    <section id="for-workers" className="container-rr scroll-mt-28 pt-12 lg:pt-20" aria-labelledby="workers-h">
+    <Reveal as="section" id="for-workers" className="container-rr scroll-mt-28 pt-12 lg:pt-20" aria-labelledby="workers-h">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14">
         <div>
           <p className="font-bold text-green-800">{t('landing.workers.eyebrow')}</p>
@@ -365,7 +366,7 @@ function ForWorkers() {
         </div>
         <WorkSearch />
       </div>
-    </section>
+    </Reveal>
   );
 }
 
@@ -386,7 +387,7 @@ function LatestJobs() {
   }, []);
 
   return (
-    <section className="container-rr pt-12 lg:pt-20" aria-labelledby="jobs-h">
+    <Reveal as="section" className="container-rr pt-12 lg:pt-20" aria-labelledby="jobs-h">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
           <p className="font-bold text-green-800">{t('landing.jobs.eyebrow')}</p>
@@ -400,7 +401,7 @@ function LatestJobs() {
 
       {status === 'loading' ? (
         <div className="mt-6 grid gap-4 lg:grid-cols-3" aria-busy="true" aria-label={t('common.loading')}>
-          {[0, 1, 2].map((i) => <div key={i} className="rr-skeleton h-64 rounded-3xl" />)}
+          {[0, 1, 2].map((i) => <div key={i} className="rr-skeleton h-64 rounded-2xl" />)}
         </div>
       ) : status === 'error' ? (
         <p role="alert" className="mt-6 rounded-2xl border border-neutral-200 bg-white p-6 text-neutral-600">{t('landing.jobs.error')}</p>
@@ -414,7 +415,7 @@ function LatestJobs() {
           {jobs.map((job) => {
             const spoken = [job.title, job.description].filter(Boolean).join('. ');
             return (
-              <li key={job._id} className="flex flex-col rounded-3xl border border-neutral-200 bg-white p-5 sm:p-6">
+              <li key={job._id} className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">
                     <CategoryIcon category={job.category} className="h-4 w-4" aria-hidden="true" /> {tCategory(job.category)}
@@ -439,7 +440,7 @@ function LatestJobs() {
           })}
         </ul>
       )}
-    </section>
+    </Reveal>
   );
 }
 
@@ -450,7 +451,7 @@ function Faq() {
   const { t } = useLanguage();
   const items = t('landing.faq.items');
   return (
-    <section className="container-rr pt-12 lg:pt-20" aria-labelledby="faq-h">
+    <Reveal as="section" className="container-rr pt-12 lg:pt-20" aria-labelledby="faq-h">
       <div className="max-w-[960px]">
         <h2 id="faq-h" className="t-heading-xl flex items-center gap-3">
           <MessageSquareText className="h-7 w-7 text-green-800" aria-hidden="true" /> {t('landing.faq.title')}
@@ -467,15 +468,15 @@ function Faq() {
           ))}
         </div>
       </div>
-    </section>
+    </Reveal>
   );
 }
 
 function CtaBand() {
   const { t } = useLanguage();
   return (
-    <section className="container-rr py-12 lg:py-20" aria-labelledby="cta-h">
-      <div className="rounded-3xl bg-green-800 p-7 sm:p-10 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:px-16 lg:py-14">
+    <Reveal as="section" className="container-rr py-12 lg:py-20" aria-labelledby="cta-h">
+      <div className="rounded-2xl bg-green-800 p-7 sm:p-10 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:px-16 lg:py-14">
         <div>
           <h2 id="cta-h" className="t-heading-xl !text-[2rem] text-white lg:!text-[2.75rem]">{t('landing.cta.title')}</h2>
           <p className="t-body-lg mt-1 text-green-200">{t('landing.cta.body')}</p>
@@ -484,7 +485,7 @@ function CtaBand() {
           {t('landing.cta.button')}
         </Button>
       </div>
-    </section>
+    </Reveal>
   );
 }
 

@@ -56,7 +56,7 @@ export default function Sheet({ open, onClose, title, subtitle, children, footer
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-fade-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-strong outline-none sm:max-h-[88vh] sm:max-w-2xl sm:rounded-3xl"
+        className="animate-fade-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-strong outline-none sm:max-h-[88vh] sm:max-w-2xl sm:rounded-2xl"
       >
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-5 py-4 sm:px-7 sm:py-5">
           <div className="min-w-0">

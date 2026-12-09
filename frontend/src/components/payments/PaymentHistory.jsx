@@ -15,10 +15,10 @@ import AutoText from '@/components/i18n/AutoText';
 
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="rounded-3xl border border-neutral-200 bg-white p-5">
+    <div className="rounded-2xl border border-neutral-200 bg-white p-5">
       <Icon className="h-5 w-5 text-green-700" aria-hidden="true" />
       <p className="mt-2 text-sm text-neutral-600">{label}</p>
-      <p className="font-latin text-2xl font-black text-neutral-900">{value}</p>
+      <p className="font-latin text-2xl font-bold text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -72,7 +72,7 @@ export default function PaymentHistory({ role }) {
 
       {isWorker && <WithdrawPanel />}
 
-      <section className="overflow-hidden rounded-3xl border border-neutral-200 bg-white">
+      <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
         {payments.length === 0 ? (
           <p className="px-6 py-12 text-center text-neutral-600">{isWorker ? t('payments.emptyWorker') : t('payments.empty')}</p>
         ) : (
@@ -90,7 +90,7 @@ export default function PaymentHistory({ role }) {
                   </div>
                   <div className="flex items-center gap-4 sm:text-end">
                     <div>
-                      <p className="font-latin text-lg font-black text-neutral-900">
+                      <p className="font-latin text-lg font-bold text-neutral-900">
                         {formatMoney(isWorker ? payment.workerPayout : payment.amount)}
                       </p>
                       {isWorker && (

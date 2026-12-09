@@ -457,7 +457,7 @@ export default function MessagesPage() {
         ${!showMobileList ? 'hidden md:flex' : 'flex'}
       `}>
         <div className="p-6 border-b border-neutral-100">
-          <h1 className="text-2xl font-black text-text-primary tracking-tight">{t('chat.title')}</h1>
+          <h1 className="text-2xl font-bold text-text-primary tracking-tight">{t('chat.title')}</h1>
           <div className="relative mt-4">
             <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-tertiary" />
             <input 
@@ -513,7 +513,7 @@ export default function MessagesPage() {
                     {other.profilePicture ? (
                       <img src={other.profilePicture} alt={other.name} className="w-full h-full object-cover" />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-primary-light text-primary font-black">
+                      <div className="w-full h-full flex items-center justify-center bg-primary-light text-primary font-bold">
                         {(other.name || 'U').charAt(0)}
                       </div>
                     )}
@@ -521,8 +521,8 @@ export default function MessagesPage() {
                 </div>
                 <div className="flex-1 min-w-0 text-start">
                   <div className="flex justify-between items-start mb-1">
-                    <h4 className="font-black text-text-primary text-sm truncate">{other.name || t('chat.unknown')}</h4>
-                    <span className="text-[10px] font-bold text-text-tertiary uppercase">
+                    <h4 className="font-bold text-text-primary text-sm truncate">{other.name || t('chat.unknown')}</h4>
+                    <span className="text-xs font-bold text-text-tertiary uppercase">
                       {formatClock(conv.updatedAt)}
                     </span>
                   </div>
@@ -534,7 +534,7 @@ export default function MessagesPage() {
                   />
                 </div>
                 {conv.unreadCount > 0 && (
-                  <span className="self-center flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-black text-white" aria-label={t('chat.unread', { count: conv.unreadCount })}>
+                  <span className="self-center flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-white" aria-label={t('chat.unread', { count: conv.unreadCount })}>
                     {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
                   </span>
                 )}
@@ -568,14 +568,14 @@ export default function MessagesPage() {
                     {other.profilePicture ? (
                       <img src={other.profilePicture} alt={other.name} className="w-full h-full object-cover" />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-primary-light text-primary font-black">
+                      <div className="w-full h-full flex items-center justify-center bg-primary-light text-primary font-bold">
                         {(other.name || 'U').charAt(0)}
                       </div>
                     )}
                   </div>
                   <div>
-                    <h3 className="font-black text-text-primary leading-tight">{other.name || t('chat.unknown')}</h3>
-                    <p className={`text-[10px] font-black uppercase tracking-widest mt-0.5 ${typingRole ? 'text-green-800' : 'text-text-tertiary'}`} aria-live="polite">
+                    <h3 className="font-bold text-text-primary leading-tight">{other.name || t('chat.unknown')}</h3>
+                    <p className={`text-xs font-bold uppercase tracking-widest mt-0.5 ${typingRole ? 'text-green-800' : 'text-text-tertiary'}`} aria-live="polite">
                       {typingRole
                         ? t(typingRole === 'customer' ? 'chat.customerTyping' : 'chat.workerTyping')
                         : roleLabel(other)}
@@ -642,7 +642,7 @@ export default function MessagesPage() {
                     <AutoText as="p" className="text-sm font-medium leading-relaxed whitespace-pre-line" text={msg.text || msg.content} />
                   )}
                   <div className={`flex items-center gap-1 mt-2 ${isMe ? 'justify-end text-primary-light' : 'justify-start text-text-tertiary'}`}>
-                    <span className="text-[9px] font-bold uppercase">
+                    <span className="text-xs font-bold uppercase">
                       {formatClock(msg.createdAt)}
                     </span>
                     {isMe && (msg.deliveryStatus === 'read' || msg.isRead

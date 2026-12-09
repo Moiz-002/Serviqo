@@ -185,7 +185,7 @@ export default function AdminLoginPage() {
             </form>
           ) : (
             <div className="space-y-6">
-              <div className="rounded-3xl border border-border bg-primary-subtle p-5">
+              <div className="rounded-2xl border border-border bg-primary-subtle p-5">
                 <p className="text-sm font-semibold text-text-primary">
                   Enter your 6-digit authentication code
                 </p>

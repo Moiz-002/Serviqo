@@ -2,6 +2,7 @@ import { Figtree, Noto_Naskh_Arabic } from 'next/font/google';
 import { cookies } from 'next/headers';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import MotionProvider from '@/components/motion/MotionProvider';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, RTL_LOCALES } from '@/i18n/dictionaries';
 import SkipLink from '@/components/a11y/SkipLink';
@@ -70,7 +71,9 @@ export default async function RootLayout({ children }) {
         <LanguageProvider initialLocale={locale}>
           <SkipLink />
           <StaleDeployRecovery />
-          <ToastProvider>{children}</ToastProvider>
+          <MotionProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </MotionProvider>
         </LanguageProvider>
       </body>
     </html>

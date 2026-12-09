@@ -15,7 +15,7 @@ const selectClass = 'rounded-full border border-neutral-200 bg-white px-3 py-2 t
 
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="bg-white p-5 rounded-3xl border border-neutral-200 shadow-sm">
+    <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm">
       <Icon className="w-5 h-5 text-green-700" />
       <p className="mt-2 text-sm text-neutral-500">{label}</p>
       <p className="text-2xl font-bold text-neutral-900">{value}</p>
@@ -73,7 +73,7 @@ export default function AdminPaymentsPage() {
       </div>
 
       {rules && (
-        <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm p-6">
+        <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm p-6">
           <h2 className="text-lg font-bold text-neutral-900">Commission rules</h2>
           <p className="text-sm text-neutral-500 mt-1">
             Deducted from the worker&apos;s payout. Minimum fee {money(rules.minimumFee)}. Configure with the COMMISSION_RULES setting.
@@ -82,14 +82,14 @@ export default function AdminPaymentsPage() {
             {rules.tiers.map((tier) => (
               <div key={tier.label} className="rounded-2xl bg-green-50 px-4 py-3">
                 <p className="text-xs font-semibold text-green-800">{tier.label}</p>
-                <p className="text-xl font-black text-green-900">{Math.round(tier.rate * 1000) / 10}%</p>
+                <p className="text-xl font-bold text-green-900">{Math.round(tier.rate * 1000) / 10}%</p>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-neutral-100 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />

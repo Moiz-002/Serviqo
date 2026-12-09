@@ -55,28 +55,28 @@ export default function MyJobsPage() {
     switch (status) {
       case 'open': 
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 bg-success-light text-success font-black text-[10px] uppercase tracking-widest rounded-full border border-success/20">
+          <span className="flex items-center gap-1.5 px-3 py-1 bg-success-light text-success font-bold text-xs uppercase tracking-widest rounded-full border border-success/20">
             <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
             {t('myJobs.openForOffers')}
           </span>
         );
       case 'active': 
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 bg-primary-subtle text-primary font-black text-[10px] uppercase tracking-widest rounded-full border border-primary/20">
+          <span className="flex items-center gap-1.5 px-3 py-1 bg-primary-subtle text-primary font-bold text-xs uppercase tracking-widest rounded-full border border-primary/20">
             <div className="w-1.5 h-1.5 rounded-full bg-primary" />
             {tStatus('active')}
           </span>
         );
       case 'completed': 
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 bg-neutral-100 text-text-secondary font-black text-[10px] uppercase tracking-widest rounded-full border border-border">
+          <span className="flex items-center gap-1.5 px-3 py-1 bg-neutral-100 text-text-secondary font-bold text-xs uppercase tracking-widest rounded-full border border-border">
             <CheckCircle2 className="w-3 h-3" />
             {tStatus('completed')}
           </span>
         );
       case 'cancelled':
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 bg-neutral-100 text-text-secondary font-black text-[10px] uppercase tracking-widest rounded-full border border-border">
+          <span className="flex items-center gap-1.5 px-3 py-1 bg-neutral-100 text-text-secondary font-bold text-xs uppercase tracking-widest rounded-full border border-border">
             {tStatus('cancelled')}
           </span>
         );
@@ -92,7 +92,7 @@ export default function MyJobsPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-black text-text-primary tracking-tight">{t('myJobs.title')}</h1>
+          <h1 className="text-3xl font-bold text-text-primary tracking-tight">{t('myJobs.title')}</h1>
           <p className="text-text-secondary mt-1 font-medium">{t('myJobs.subtitle')}</p>
         </div>
         <Link href="/customer/post-job">
@@ -113,7 +113,7 @@ export default function MyJobsPage() {
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
               className={`
-                flex-1 md:flex-none px-6 py-2 rounded-lg text-xs font-black capitalize transition-all
+                flex-1 md:flex-none px-6 py-2 rounded-lg text-xs font-bold capitalize transition-all
                 ${filter === f 
                   ? 'bg-white text-primary shadow-sm ring-1 ring-black/5' 
                   : 'text-text-tertiary hover:text-text-secondary'}
@@ -156,7 +156,7 @@ export default function MyJobsPage() {
         ) : filteredJobs.length > 0 ? (
           filteredJobs.map((job) => (
             <Link key={job._id || job.id} href={`/customer/job/${job._id || job.id}`}>
-              <Card className="p-0 hover:border-primary/40 hover:shadow-2xl hover:shadow-primary/5 transition-all group overflow-hidden border-neutral-200/60 mb-6 block relative">
+              <Card className="p-0 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all group overflow-hidden border-neutral-200/60 mb-6 block relative">
                 <div className="flex flex-col lg:flex-row">
                   {/* Image Section */}
                   <div className="w-full lg:w-56 h-48 lg:h-auto shrink-0 relative overflow-hidden bg-neutral-100">
@@ -181,12 +181,12 @@ export default function MyJobsPage() {
                     <div>
                       <div className="flex items-start justify-between gap-4 mb-4">
                         <div>
-                          <p className="text-[10px] font-black text-text-tertiary uppercase tracking-[0.2em] mb-1">
+                          <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">
                             {tCategory(job.category || job.serviceCategory || CATEGORIES.find(c => c.id === job.category)?.name) || t('postJob.stepService')}
                           </p>
                           <AutoText
                             as="h2"
-                            className="text-xl font-black text-text-primary truncate group-hover:text-primary transition-colors leading-tight"
+                            className="text-xl font-bold text-text-primary truncate group-hover:text-primary transition-colors leading-tight"
                             text={job.title}
                           />
                         </div>
@@ -205,18 +205,18 @@ export default function MyJobsPage() {
                     <div className="flex flex-wrap items-center gap-y-4 gap-x-8 pt-6 border-t border-neutral-100">
                       <div className="flex items-center gap-2 text-text-secondary">
                         <MapPin className="w-4 h-4 text-green-700" />
-                        <span className="text-xs font-black uppercase tracking-tight">
+                        <span className="text-xs font-bold uppercase tracking-tight">
                           {job.location?.area && <><AutoText text={job.location.area} />{t('jobPage.sep')}</>}
                           {job.location?.city ? tCity(job.location.city) : '—'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 text-text-secondary">
                         <Clock className="w-4 h-4 text-warning" />
-                        <span className="text-xs font-black uppercase tracking-tight">{job.urgency ? tUrgency(job.urgency) : '—'}</span>
+                        <span className="text-xs font-bold uppercase tracking-tight">{job.urgency ? tUrgency(job.urgency) : '—'}</span>
                       </div>
                       <div className="flex items-center gap-2 text-text-secondary">
                         <Tag className="w-4 h-4 text-primary" />
-                        <span className="text-xs font-black uppercase tracking-tight">
+                        <span className="text-xs font-bold uppercase tracking-tight">
                           {tBudget(job.budgetRange || BUDGET_RANGES.find(b => b.id === job.budget)?.range) || '—'}
                         </span>
                       </div>
@@ -224,10 +224,10 @@ export default function MyJobsPage() {
                       <div className="ms-auto flex items-center gap-3">
                         <div className="flex items-center gap-2 px-4 py-1.5 bg-primary-subtle text-primary rounded-full border border-primary/10">
                           <MessageSquare className="w-4 h-4" />
-                          <span className="text-xs font-black">{t('customerDashboard.offers', { count: job.totalBids || 0 })}</span>
+                          <span className="text-xs font-bold">{t('customerDashboard.offers', { count: job.totalBids || 0 })}</span>
                         </div>
                         {job.status === 'open' && (job.totalBids || 0) > 0 && (
-                          <div className="text-[10px] font-black text-green-700 uppercase">
+                          <div className="text-xs font-bold text-green-700 uppercase">
                             {t('myJobs.reviewOffers')}
                           </div>
                         )}
@@ -239,12 +239,12 @@ export default function MyJobsPage() {
             </Link>
           ))
         ) : (
-          <div className="text-center py-24 bg-white rounded-3xl border-2 border-dashed border-neutral-200 space-y-6">
+          <div className="text-center py-24 bg-white rounded-2xl border-2 border-dashed border-neutral-200 space-y-6">
             <div className="w-24 h-24 bg-neutral-50 rounded-full flex items-center justify-center mx-auto ring-8 ring-neutral-50/50">
               <Briefcase className="w-10 h-10 text-text-tertiary" />
             </div>
             <div>
-              <h3 className="text-2xl font-black text-text-primary">{t('myJobs.none')}</h3>
+              <h3 className="text-2xl font-bold text-text-primary">{t('myJobs.none')}</h3>
               <p className="text-text-secondary mt-2 max-w-sm mx-auto font-medium">{t('myJobs.noneHint')}</p>
             </div>
             <Link href="/customer/post-job" className="inline-block">
@@ -262,7 +262,7 @@ export default function MyJobsPage() {
           <AlertCircle className="w-8 h-8 text-primary" />
         </div>
         <div>
-          <h4 className="font-black text-primary uppercase tracking-widest text-xs">{t('myJobs.safetyTitle')}</h4>
+          <h4 className="font-bold text-primary uppercase tracking-widest text-xs">{t('myJobs.safetyTitle')}</h4>
           <p className="text-sm text-text-secondary mt-1 font-medium leading-relaxed">{t('myJobs.safetyBody')}</p>
         </div>
       </Card>

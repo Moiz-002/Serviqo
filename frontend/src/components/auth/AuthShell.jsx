@@ -46,7 +46,7 @@ export const AuthShell = ({ children }) => {
 /** White card used inside AuthShell. */
 export function AuthCard({ children, className = '' }) {
   return (
-    <div className={`animate-fade-up w-full rounded-3xl border border-neutral-200 bg-white p-6 sm:p-9 ${className}`}>
+    <div className={`animate-fade-up w-full rounded-2xl border border-neutral-200 bg-white p-6 sm:p-9 ${className}`}>
       {children}
     </div>
   );

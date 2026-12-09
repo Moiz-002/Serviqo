@@ -36,7 +36,7 @@ function JobCard({ job }) {
     : null;
 
   return (
-    <li className="flex flex-col rounded-3xl border border-neutral-200 bg-white p-5 transition-colors hover:border-green-500 sm:p-6">
+    <li className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 transition-colors hover:border-green-500 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">
           <CategoryIcon category={job.category} className="h-4 w-4" aria-hidden="true" /> {tCategory(job.category)}
@@ -161,7 +161,7 @@ export default function PublicJobsPage() {
             <h1 className="t-display mt-2 !text-[clamp(2.25rem,1.6rem+2.4vw,3.5rem)]">{t('jobs.board.title')}</h1>
             <p className="t-body-lg mt-3 max-w-[720px] text-neutral-600">{t('jobs.board.body')}</p>
 
-            <form onSubmit={submit} role="search" className="mt-8 rounded-3xl border border-neutral-200 bg-white p-4 sm:p-6">
+            <form onSubmit={submit} role="search" className="mt-8 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6">
               <div className="grid gap-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-end">
                 <div>
                   <label htmlFor="job-q" className="t-label block">{t('jobs.board.search')}</label>
@@ -236,7 +236,7 @@ export default function PublicJobsPage() {
 
           {isLoading ? (
             <div className="grid gap-4 lg:grid-cols-2" aria-busy="true">
-              {[0, 1, 2, 3].map((i) => <div key={i} className="rr-skeleton h-72 rounded-3xl" />)}
+              {[0, 1, 2, 3].map((i) => <div key={i} className="rr-skeleton h-72 rounded-2xl" />)}
             </div>
           ) : loadError ? (
             <InlineLoadError message={loadError} onRetry={() => { setIsLoading(true); setReloadKey((k) => k + 1); }} />
@@ -254,7 +254,7 @@ export default function PublicJobsPage() {
               )}
             </>
           ) : (
-            <div className="rounded-3xl border border-neutral-200 bg-white px-6 py-14 text-center">
+            <div className="rounded-2xl border border-neutral-200 bg-white px-6 py-14 text-center">
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-800">
                 <Search className="h-7 w-7" aria-hidden="true" />
               </span>

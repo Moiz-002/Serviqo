@@ -163,7 +163,7 @@ function PhotoPicker({ id, label, preview, onFile, capture, actionLabel, retakeL
       <span className="t-label block">{label}</span>
       <label
         htmlFor={id}
-        className={`mt-2 flex ${aspect} w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl border-2 border-dashed bg-white transition-colors focus-within:border-green-800 hover:border-green-500 hover:bg-green-50 ${
+        className={`mt-2 flex ${aspect} w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed bg-white transition-colors focus-within:border-green-800 hover:border-green-500 hover:bg-green-50 ${
           error ? 'border-red-600 bg-red-50' : preview ? 'border-green-500' : 'border-neutral-300'
         }`}
       >
@@ -436,7 +436,7 @@ export default function OnboardingPage() {
       <AuthShell>
         <div className="w-full max-w-[720px] space-y-4" aria-busy="true" aria-label={t('common.loading')}>
           <div className="rr-skeleton h-10 rounded-full" />
-          <div className="rr-skeleton h-[28rem] rounded-3xl" />
+          <div className="rr-skeleton h-[28rem] rounded-2xl" />
         </div>
       </AuthShell>
     );
@@ -469,7 +469,7 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setVoiceOpen(true)}
-                  className="mt-6 flex w-full items-center gap-4 rounded-3xl bg-green-800 p-5 text-start text-white shadow-lg shadow-green-900/20 transition-colors hover:bg-green-900"
+                  className="mt-6 flex w-full items-center gap-4 rounded-2xl bg-green-800 p-5 text-start text-white shadow-lg shadow-green-900/20 transition-colors hover:bg-green-900"
                 >
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15">
                     <Mic className="h-7 w-7" aria-hidden="true" />
@@ -612,7 +612,7 @@ export default function OnboardingPage() {
                           onClick={() => {
                             if (!selected) dispatch({ type: 'merge', values: { primaryCategory: category.id, skills: [], errors: { ...state.errors, primaryCategory: null } } });
                           }}
-                          className={`relative flex min-h-[120px] flex-col items-start gap-2 rounded-3xl border-2 p-4 text-start transition-colors ${
+                          className={`relative flex min-h-[120px] flex-col items-start gap-2 rounded-2xl border-2 p-4 text-start transition-colors ${
                             selected ? 'border-green-500 bg-green-50' : 'border-neutral-300 bg-white hover:bg-neutral-50'
                           }`}
                         >
@@ -692,7 +692,7 @@ export default function OnboardingPage() {
                 <StepHeading headingRef={headingRef} title={t('onboarding.photos.title')} body={t('onboarding.photos.body')} />
 
                 {state.photos.length < MAX_PHOTOS && (
-                  <label htmlFor="photos" className="mt-7 flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-neutral-300 bg-white p-6 text-center transition-colors focus-within:border-green-800 hover:border-green-500 hover:bg-green-50">
+                  <label htmlFor="photos" className="mt-7 flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-neutral-300 bg-white p-6 text-center transition-colors focus-within:border-green-800 hover:border-green-500 hover:bg-green-50">
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-800">
                       <ImagePlus className="h-7 w-7" aria-hidden="true" />
                     </span>
@@ -707,7 +707,7 @@ export default function OnboardingPage() {
                     <p className="mt-6 font-bold text-neutral-700" aria-live="polite">{t('onboarding.photos.count', { count: state.photos.length })}</p>
                     <ul className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {state.photos.map((photo, index) => (
-                        <li key={photo.preview} className="overflow-hidden rounded-3xl border border-neutral-200 bg-white">
+                        <li key={photo.preview} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
                           <div className="relative aspect-[4/3] bg-neutral-75">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={photo.preview} alt="" className="h-full w-full object-cover" />

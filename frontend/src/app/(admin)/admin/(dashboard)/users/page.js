@@ -15,6 +15,7 @@ import * as api from '@/lib/api';
 import BrandedSelect from '@/components/ui/BrandedSelect';
 import { InlineLoadError, SkeletonBlock } from '@/components/ui/LoadingStates';
 
+import { toast } from '@/components/ui/ToastProvider';
 export default function UserManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -55,7 +56,10 @@ export default function UserManagementPage() {
     try {
       await api.updateUserStatus(user._id || user.id, { isActive: newIsActive });
       setUsers((prev) => prev.map((u) => (u._id === user._id ? { ...u, isActive: newIsActive } : u)));
-    } catch {}
+      toast.success(newIsActive ? 'Account activated.' : 'Account suspended.');
+    } catch (err) {
+      toast.error(err?.message || 'Could not update this account.');
+    }
   };
 
   const filteredUsers = users;

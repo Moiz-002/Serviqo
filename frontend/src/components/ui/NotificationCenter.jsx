@@ -179,17 +179,17 @@ export default function NotificationCenter({ role }) {
       >
         <Bell className="h-6 w-6" />
         {unreadCount > 0 && (
-          <span className="absolute end-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-error px-0.5 text-[9px] font-black text-white">
+          <span className="absolute end-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-error px-0.5 text-xs font-bold text-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute end-0 top-12 z-[100] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
+        <div className="absolute end-0 top-12 z-[100] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-lg">
           <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
             <div>
-              <h2 className="text-sm font-black text-text-primary">{t('notifications.title')}</h2>
+              <h2 className="text-sm font-bold text-text-primary">{t('notifications.title')}</h2>
               <p className="text-[11px] font-medium text-text-tertiary">{t('notifications.live')}</p>
             </div>
             {unreadCount > 0 && (
@@ -236,7 +236,7 @@ export default function NotificationCenter({ role }) {
                   >
                     <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${notification.tone}`} />
                     <span className="min-w-0">
-                      <AutoText as="span" className="block text-sm font-black text-text-primary" text={notification.title} />
+                      <AutoText as="span" className="block text-sm font-bold text-text-primary" text={notification.title} />
                       <AutoText as="span" className="mt-0.5 block text-xs font-medium text-text-secondary" text={notification.text} />
                     </span>
                   </Link>
@@ -259,7 +259,7 @@ export default function NotificationCenter({ role }) {
           <Link
             href={`/${role}/notifications`}
             onClick={() => setIsOpen(false)}
-            className="block border-t border-neutral-100 px-4 py-3 text-center text-xs font-black text-primary hover:bg-neutral-50"
+            className="block border-t border-neutral-100 px-4 py-3 text-center text-xs font-bold text-primary hover:bg-neutral-50"
           >
             {t('notifications.viewAll')}
           </Link>

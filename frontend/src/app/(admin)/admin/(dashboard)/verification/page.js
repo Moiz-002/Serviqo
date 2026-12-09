@@ -14,12 +14,13 @@ import {
   X,
   Search,
   RefreshCw,
-  Sparkles,
+  UserPlus,
 } from 'lucide-react';
 import * as api from '@/lib/api';
 import { getRealtimeSocket } from '@/lib/realtime';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
 
+import { toast } from '@/components/ui/ToastProvider';
 export default function WorkerVerificationPage() {
   const [verifications, setVerifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -128,6 +129,7 @@ export default function WorkerVerificationPage() {
     setActionError('');
     try {
       await api.approveVerification(selectedVerification._id);
+      toast.success('Worker verified.');
       setVerifications((prev) => prev.filter((v) => v._id !== selectedVerification._id));
       setSelectedVerification(null);
     } catch (error) {
@@ -144,6 +146,7 @@ export default function WorkerVerificationPage() {
     setActionError('');
     try {
       await api.rejectVerification(selectedVerification._id, { reason: rejectReason.trim() });
+      toast.info('Verification rejected. The worker has been told why.');
       setVerifications((prev) => prev.filter((v) => v._id !== selectedVerification._id));
       setSelectedVerification(null);
       setRejectReason('');
@@ -207,7 +210,7 @@ export default function WorkerVerificationPage() {
                     onClick={() => setPeriod(chip.id)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${period === chip.id ? 'border-green-800 bg-green-800 text-white' : 'border-neutral-200 text-neutral-600 hover:border-green-200'}`}
                   >
-                    {chip.id === 'new' && <Sparkles className="h-3.5 w-3.5" />}
+                    {chip.id === 'new' && <UserPlus className="h-3.5 w-3.5" />}
                     {chip.label}
                     <span className={`rounded-full px-1.5 ${period === chip.id ? 'bg-white/20' : 'bg-neutral-100'}`}>{chip.count}</span>
                   </button>
@@ -270,7 +273,7 @@ export default function WorkerVerificationPage() {
                         <h3 className="flex items-center gap-2 text-sm font-bold text-neutral-900 group-hover:text-green-800 transition-colors">
                           {verification.name}
                           {isNew(verification) && (
-                            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-neutral-900">New</span>
+                            <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-neutral-900">New</span>
                           )}
                         </h3>
                         <p className="text-xs text-neutral-500">{verification.serviceCategory || verification.phone}</p>

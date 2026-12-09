@@ -11,6 +11,7 @@ import { getRealtimeSocket } from '@/lib/realtime';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import AutoText from '@/components/i18n/AutoText';
 
+import { useToast } from '@/components/ui/ToastProvider';
 export const PROGRESS_STEPS = [
   { id: 'on_the_way', icon: Car },
   { id: 'arrived', icon: MapPinCheck },
@@ -22,6 +23,7 @@ const stepIndex = (progress) => PROGRESS_STEPS.findIndex((s) => s.id === progres
 
 export default function JobProgress({ jobId, job: initialJob, mode = 'customer', className = '' }) {
   const { t, formatDate } = useLanguage();
+  const toast = useToast();
   const [state, setState] = useState(() => ({
     progress: initialJob?.progress || null,
     history: initialJob?.progressHistory || [],
@@ -82,6 +84,7 @@ export default function JobProgress({ jobId, job: initialJob, mode = 'customer',
       const data = await api.updateJobProgress(jobId, { step, note: note.trim() || undefined });
       setState((s) => ({ ...s, progress: data.progress, history: data.progressHistory || s.history }));
       setNote('');
+      toast.success(t('toasts.progressUpdated'));
     } catch (err) {
       if (err.status === 409 && err.data?.progress) setState((s) => ({ ...s, progress: err.data.progress }));
       setError(err.message || t('progress.error'));
@@ -92,8 +95,8 @@ export default function JobProgress({ jobId, job: initialJob, mode = 'customer',
   };
 
   return (
-    <section aria-labelledby={`progress-${jobId}`} className={`rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6 ${className}`}>
-      <h2 id={`progress-${jobId}`} className="text-lg font-black text-neutral-900">{t('progress.title')}</h2>
+    <section aria-labelledby={`progress-${jobId}`} className={`rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6 ${className}`}>
+      <h2 id={`progress-${jobId}`} className="text-lg font-bold text-neutral-900">{t('progress.title')}</h2>
       <p className="mt-1 text-sm text-neutral-600">
         {completed ? t('progress.completed') : mode === 'worker' ? t('progress.workerHint') : t('progress.customerHint')}
       </p>

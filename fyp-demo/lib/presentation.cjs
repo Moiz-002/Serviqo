@@ -132,4 +132,4 @@ async function perform(browser, normalPage, id, action) {
   }
 }
 
-module.exports = { perform, isolate };
+module.exports = { perform, isolate, installPointer };

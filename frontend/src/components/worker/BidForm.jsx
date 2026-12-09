@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import Chip, { fieldClass, textareaClass } from '@/components/ui/Chip';
 import VoiceInputButton from '@/components/a11y/VoiceInputButton';
 
+import { useToast } from '@/components/ui/ToastProvider';
 const DAY_OPTIONS = [1, 2, 3, 7];
 
 /**
@@ -17,6 +18,7 @@ const DAY_OPTIONS = [1, 2, 3, 7];
  */
 export default function BidForm({ job, verified = true, onSubmitted }) {
   const { t, tCity, tBudget } = useLanguage();
+  const toast = useToast();
   const [amount, setAmount] = useState('');
   const [days, setDays] = useState(null);
   const [customDays, setCustomDays] = useState('');
@@ -47,6 +49,7 @@ export default function BidForm({ job, verified = true, onSubmitted }) {
     try {
       await api.submitBid({ jobId: job._id, amount: price, proposal, estimatedDays });
       setSuccess(t('bid.success'));
+      toast.success(t('toasts.offerSent'));
       setAmount('');
       setMessage('');
       setDays(null);

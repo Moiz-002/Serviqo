@@ -101,7 +101,7 @@ export default function PlatformActivityPage() {
             type="button"
             onClick={() => setFilter('status', filters.status === key ? '' : key)}
             aria-pressed={filters.status === key}
-            className={`text-start bg-white p-5 rounded-3xl border shadow-sm transition-colors ${filters.status === key ? 'border-green-800 ring-2 ring-green-800/10' : 'border-neutral-200 hover:border-green-200'}`}
+            className={`text-start bg-white p-5 rounded-2xl border shadow-sm transition-colors ${filters.status === key ? 'border-green-800 ring-2 ring-green-800/10' : 'border-neutral-200 hover:border-green-200'}`}
           >
             <p className="text-sm font-medium text-neutral-500">{label}</p>
             <p className="text-2xl font-bold text-neutral-900 mt-1">{stats[key] ?? 0}</p>
@@ -109,7 +109,7 @@ export default function PlatformActivityPage() {
         ))}
       </div>
 
-      <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-neutral-100 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-xl font-bold text-neutral-900">Jobs</h2>
@@ -161,11 +161,11 @@ export default function PlatformActivityPage() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-bold text-neutral-900">{job.title}</h3>
-                      <span className="px-2 py-0.5 bg-neutral-100 text-neutral-500 text-[10px] font-bold rounded-md uppercase">
+                      <span className="px-2 py-0.5 bg-neutral-100 text-neutral-500 text-xs font-bold rounded-md uppercase">
                         {String(job._id).slice(-6)}
                       </span>
                       {job.paymentStatus === 'paid' && (
-                        <span className="px-2 py-0.5 bg-green-50 text-green-700 text-[10px] font-bold rounded-md uppercase">Paid · demo</span>
+                        <span className="px-2 py-0.5 bg-green-50 text-green-700 text-xs font-bold rounded-md uppercase">Paid · demo</span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-500">

@@ -55,7 +55,7 @@ export function PageLoading({ label }) {
   const text = label || t('common.loading');
   return (
     <main role="status" aria-label={text} className="flex min-h-[60vh] items-center justify-center bg-background px-4 py-16">
-      <div className="w-full max-w-sm rounded-3xl border border-border bg-white p-8 text-center shadow-lg shadow-primary/5">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-white p-8 text-center shadow-lg shadow-primary/5">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-subtle">
           <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary" />
         </div>

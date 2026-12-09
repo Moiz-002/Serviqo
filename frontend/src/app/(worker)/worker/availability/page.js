@@ -9,6 +9,7 @@ import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates
 import AutoText from '@/components/i18n/AutoText';
 import { useLanguage } from '@/i18n/LanguageProvider';
 
+import { useToast } from '@/components/ui/ToastProvider';
 const DAY_MAP = {
   Mon: 'monday', Tue: 'tuesday', Wed: 'wednesday', Thu: 'thursday',
   Fri: 'friday', Sat: 'saturday', Sun: 'sunday',
@@ -17,13 +18,13 @@ const DAY_MAP_REVERSE = Object.fromEntries(Object.entries(DAY_MAP).map(([k, v]) 
 
 export default function WorkerAvailabilityPage() {
   const { t, tDay, tTime, tResponse } = useLanguage();
+  const toast = useToast();
   const [workingDays, setWorkingDays] = useState([]);
   const [startTime, setStartTime] = useState('09:00 AM');
   const [endTime, setEndTime] = useState('06:00 PM');
 
   const [responseTime, setResponseTime] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -76,8 +77,7 @@ export default function WorkerAvailabilityPage() {
         };
       });
       await api.updateAvailability({ availability, responseTime });
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      toast.success(t('toasts.availabilitySaved'));
     } catch (err) {
       setSaveError(err.message || t('customerProfile.saveFailed'));
     } finally {
@@ -104,12 +104,6 @@ export default function WorkerAvailabilityPage() {
         </button>
       </div>
 
-      {saveSuccess && (
-        <div className="mb-6 p-4 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-xl flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          {t('availability.saved')}
-        </div>
-      )}
       {saveError && (
         <div className="mb-6 p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm"><AutoText text={saveError} /></div>
       )}

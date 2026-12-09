@@ -2,7 +2,7 @@
 
 import React, { useId } from 'react';
 import {
-  Sparkles,
+  Calculator,
   TrendingUp,
   TrendingDown,
   CircleDot,
@@ -127,23 +127,23 @@ export default function PricingGuidance({
     <section
       aria-labelledby={headingId}
       aria-busy={status === 'loading'}
-      className={`overflow-hidden rounded-3xl border border-primary/15 bg-surface shadow-sm ${className}`}
+      className={`overflow-hidden rounded-2xl border border-primary/15 bg-surface shadow-sm ${className}`}
     >
       <div className="flex flex-col gap-4 border-b border-primary/10 bg-green-50 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="flex items-start gap-4">
-          <div className="shrink-0 rounded-2xl bg-green-800 p-3 text-white shadow-lg shadow-primary/20">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <div className="shrink-0 rounded-xl bg-green-800 p-3 text-white">
+            <Calculator className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-text-accent">{t('pricing.advisor')}</p>
-            <h3 id={headingId} className="mt-1 text-lg font-black tracking-tight text-text-primary">{title || t('pricing.defaultTitle')}</h3>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-text-accent">{t('pricing.advisor')}</p>
+            <h3 id={headingId} className="mt-1 text-lg font-bold tracking-tight text-text-primary">{title || t('pricing.defaultTitle')}</h3>
           </div>
         </div>
         {status === 'ready' && estimate && (
           <div className="flex flex-wrap gap-2 self-start">
             {estimate.analysisMode === 'gemini_hybrid' && (
               <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent-light px-3 py-1 text-xs font-bold text-accent-fg">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('pricing.aiAnalysis')}
               </span>
             )}
@@ -177,7 +177,7 @@ export default function PricingGuidance({
           <>
             {hasRange ? (
               <div>
-                <p className="flex flex-wrap items-baseline gap-x-2 text-2xl font-black tracking-tight text-primary sm:text-4xl">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-2xl font-bold tracking-tight text-primary sm:text-4xl">
                   <span className="whitespace-nowrap">{formatMoney(Math.round(estimate.min))}</span>
                   <span className="text-text-secondary" aria-hidden="true">–</span>
                   <span className="sr-only"> {t('pricing.to')} </span>
@@ -202,7 +202,7 @@ export default function PricingGuidance({
               </details>
             ) : (
               <div className="rounded-2xl border border-border bg-background/60 p-4">
-                <p className="mb-3 text-xs font-extrabold uppercase tracking-[0.15em] text-text-secondary">{t('pricing.whyRange')}</p>
+                <p className="mb-3 text-xs font-extrabold uppercase tracking-wider text-text-secondary">{t('pricing.whyRange')}</p>
                 <DriverList drivers={drivers} />
               </div>
             ))}

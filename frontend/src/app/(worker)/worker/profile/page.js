@@ -10,10 +10,12 @@ import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates
 import AutoText from '@/components/i18n/AutoText';
 import { useLanguage } from '@/i18n/LanguageProvider';
 
+import { useToast } from '@/components/ui/ToastProvider';
 const EXPERIENCE_YEARS = ['1', '2', '3', '5', '8', '10'];
 
 export default function WorkerProfilePage() {
   const { t, tCity } = useLanguage();
+  const toast = useToast();
   const [formData, setFormData] = useState({
     displayName: '',
     bio: '',
@@ -25,7 +27,6 @@ export default function WorkerProfilePage() {
     avatar: '',
   });
   const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -84,8 +85,7 @@ export default function WorkerProfilePage() {
       fd.append('experience', formData.yearsExperience);
       if (avatarFileRef.current) fd.append('profilePicture', avatarFileRef.current);
       await api.updateWorkerProfile(fd);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      toast.success(t('toasts.profileSaved'));
     } catch (err) {
       setSaveError(err.message || t('customerProfile.saveFailed'));
     } finally {
@@ -122,14 +122,6 @@ export default function WorkerProfilePage() {
         </button>
       </div>
 
-      {saveSuccess && (
-        <div className="mb-6 p-4 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-white">
-            <Save className="w-3 h-3" />
-          </div>
-          {t('customerProfile.saved')}
-        </div>
-      )}
       {saveError && (
         <div className="mb-6 p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm"><AutoText text={saveError} /></div>
       )}

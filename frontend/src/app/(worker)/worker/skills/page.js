@@ -3,19 +3,21 @@
 import React, { useState, useEffect } from 'react';
 import { Wrench, CheckCircle2, Plus, X, Info, Save } from 'lucide-react';
 import { CATEGORIES } from '@/config/worker-constants';
+import { CategoryBadge } from '@/config/job-category-icons';
 import TagInput from '@/components/ui/TagInput';
 import * as api from '@/lib/api';
 import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates';
 import AutoText from '@/components/i18n/AutoText';
 import { useLanguage } from '@/i18n/LanguageProvider';
 
+import { useToast } from '@/components/ui/ToastProvider';
 export default function WorkerSkillsPage() {
   const { t, tCategory } = useLanguage();
+  const toast = useToast();
   const [primaryCategory, setPrimaryCategory] = useState('');
   const [skills, setSkills] = useState([]);
   const [hourlyRate, setHourlyRate] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -52,8 +54,7 @@ export default function WorkerSkillsPage() {
         serviceCategory: selectedCategoryData?.name || primaryCategory,
         hourlyRate: Number(hourlyRate) || 0,
       });
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      toast.success(t('toasts.skillsSaved'));
     } catch (err) {
       setSaveError(err.message || t('customerProfile.saveFailed'));
     } finally {
@@ -80,12 +81,6 @@ export default function WorkerSkillsPage() {
         </button>
       </div>
 
-      {saveSuccess && (
-        <div className="mb-6 p-4 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-xl flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          {t('skillsPage.saved')}
-        </div>
-      )}
       {saveError && (
         <div className="mb-6 p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm"><AutoText text={saveError} /></div>
       )}
@@ -104,14 +99,14 @@ export default function WorkerSkillsPage() {
                 type="button"
                 aria-pressed={primaryCategory === cat.id}
                 onClick={() => setPrimaryCategory(cat.id)}
-                className={`p-4 rounded-2xl border-2 text-start transition-all duration-200 relative ${
+                className={`group relative rounded-2xl border p-4 text-start transition-colors duration-200 ${
                   primaryCategory === cat.id
                     ? 'border-green-800 bg-green-50'
-                    : 'border-neutral-100 bg-white hover:border-green-200 hover:bg-neutral-50'
+                    : 'border-neutral-200 bg-white hover:border-green-300'
                 }`}
               >
-                <div className="flex items-start justify-between mb-2">
-                  <span className="text-2xl">{cat.icon}</span>
+                <div className="mb-3 flex items-start justify-between">
+                  <CategoryBadge category={cat.id} selected={primaryCategory === cat.id} />
                   {primaryCategory === cat.id && (
                     <CheckCircle2 className="w-5 h-5 text-green-700" />
                   )}

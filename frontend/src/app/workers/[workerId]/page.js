@@ -181,7 +181,7 @@ export default function WorkerProfilePage({ params }) {
   return (
     <div className="min-h-screen bg-background py-8">
       <div className="max-w-5xl mx-auto px-4">
-        <div className="bg-surface rounded-3xl shadow-md p-6 md:p-8 mb-8">
+        <div className="bg-surface rounded-2xl shadow-md p-6 md:p-8 mb-8">
           <div className="grid md:grid-cols-[auto_1fr] gap-6 items-start">
             <div className="relative w-24 md:w-32 h-24 md:h-32 flex-shrink-0">
               <img src={avatar} alt={name} className="h-full w-full rounded-full object-cover border-4 border-accent" />
@@ -266,7 +266,7 @@ export default function WorkerProfilePage({ params }) {
           </div>
         </div>
 
-        <section className="bg-surface rounded-3xl shadow-md p-8 mb-8">
+        <section className="bg-surface rounded-2xl shadow-md p-8 mb-8">
           <h2 className="text-2xl font-bold text-text-primary mb-4">{t('workerProfile.about', { name: firstName })}</h2>
           <AutoText
             as="p"
@@ -275,7 +275,7 @@ export default function WorkerProfilePage({ params }) {
           />
         </section>
 
-        <section className="bg-surface rounded-3xl shadow-md p-8 mb-8">
+        <section className="bg-surface rounded-2xl shadow-md p-8 mb-8">
           <h2 className="text-2xl font-bold text-text-primary mb-4">{t('workerProfile.skills')}</h2>
           {w.serviceCategory && (
             <div className="mb-6">
@@ -302,13 +302,13 @@ export default function WorkerProfilePage({ params }) {
         </section>
 
         {portfolio.length > 0 && (
-          <section className="bg-surface rounded-3xl shadow-md p-8 mb-8">
+          <section className="bg-surface rounded-2xl shadow-md p-8 mb-8">
             <h2 className="text-2xl font-bold text-text-primary mb-6">{t('workerProfile.portfolio')}</h2>
             <PortfolioLightbox images={portfolio} />
           </section>
         )}
 
-        <section className="bg-surface rounded-3xl shadow-md p-8 mb-8">
+        <section className="bg-surface rounded-2xl shadow-md p-8 mb-8">
           <h2 className="text-2xl font-bold text-text-primary mb-6">{t('workerProfile.availability')}</h2>
           <div className="space-y-4">
             <div>
@@ -348,7 +348,7 @@ export default function WorkerProfilePage({ params }) {
           </div>
         </section>
 
-        <section className="bg-surface rounded-3xl shadow-md p-8">
+        <section className="bg-surface rounded-2xl shadow-md p-8">
           <div className="mb-8">
             <h2 className="text-2xl font-bold text-text-primary mb-6">{t('workerProfile.reviews')}</h2>
             <div className="flex flex-col md:flex-row gap-8">

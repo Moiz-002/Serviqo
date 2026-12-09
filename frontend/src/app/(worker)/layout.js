@@ -26,6 +26,8 @@ import AssistantWidget from '@/components/assistant/AssistantWidget';
 import Logo from '@/components/brand/Logo';
 import LanguageToggle from '@/components/i18n/LanguageToggle';
 import Button from '@/components/ui/Button';
+import Drawer from '@/components/motion/Drawer';
+import PageTransition from '@/components/motion/PageTransition';
 
 const MENU = [
   { icon: Home, key: 'home', href: '/worker/dashboard' },
@@ -111,7 +113,7 @@ export default function WorkerLayout({ children }) {
   }
 
   const navList = (onNavigate) => (
-    <ul className="space-y-1">
+    <ul className="space-y-0.5">
       {MENU.map(({ icon: Icon, key, href }) => {
         const active = isActive(href);
         return (
@@ -120,8 +122,8 @@ export default function WorkerLayout({ children }) {
               href={href}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-12 items-center gap-3 rounded-xl px-4 text-lg transition-colors ${
-                active ? 'bg-green-50 font-bold text-green-800' : 'text-text hover:bg-neutral-50'
+              className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-base transition-colors ${
+                active ? 'bg-green-50 font-bold text-green-800' : 'font-medium text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900'
               }`}
             >
               <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-green-800' : 'text-neutral-500'}`} aria-hidden="true" />
@@ -176,22 +178,22 @@ export default function WorkerLayout({ children }) {
 
       <div className="flex flex-1">
         {/* Desktop sidebar */}
-        <aside className="sticky top-20 hidden h-[calc(100vh-5rem)] w-72 shrink-0 flex-col border-e border-neutral-200 bg-white p-4 lg:flex">
-          <nav aria-label={t('common.menu')}>{navList()}</nav>
-          <button
-            type="button"
-            onClick={logout}
-            className="mt-auto flex min-h-12 items-center gap-3 rounded-xl px-4 text-lg font-bold text-red-600 hover:bg-red-50"
-          >
-            <LogOut className="h-5 w-5" aria-hidden="true" /> {t('common.signOut')}
-          </button>
+        <aside className="sticky top-20 hidden h-[calc(100dvh-5rem)] w-72 shrink-0 flex-col border-e border-neutral-200 bg-white lg:flex">
+          {/* Only the links scroll, so Sign out stays reachable on short screens. */}
+          <nav aria-label={t('common.menu')} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-2">{navList()}</nav>
+          <div className="shrink-0 border-t border-neutral-100 p-4">
+            <button
+              type="button"
+              onClick={logout}
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-base font-bold text-red-600 transition-colors hover:bg-red-50"
+            >
+              <LogOut className="h-5 w-5" aria-hidden="true" /> {t('common.signOut')}
+            </button>
+          </div>
         </aside>
 
         {/* Mobile drawer */}
-        {drawerOpen && (
-          <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-modal="true" aria-label={t('common.menu')} id="worker-drawer">
-            <button type="button" aria-label={t('common.closeMenu')} className="absolute inset-0 bg-neutral-900/50" onClick={() => setDrawerOpen(false)} />
-            <div className="animate-slide-in-left absolute inset-y-0 start-0 flex w-[min(20rem,85vw)] flex-col bg-white p-4">
+        <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} id="worker-drawer" label={t('common.menu')} closeLabel={t('common.closeMenu')} className="p-4">
               <div className="mb-4 flex items-center justify-between">
                 <Logo href={null} className="h-8" />
                 <button type="button" onClick={() => setDrawerOpen(false)} aria-label={t('common.closeMenu')} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-neutral-50">
@@ -204,21 +206,19 @@ export default function WorkerLayout({ children }) {
                 </span>
                 <span className="font-latin font-bold">{rating}</span>
               </div>
-              <nav aria-label={t('common.menu')} className="flex-1 overflow-y-auto">{navList(() => setDrawerOpen(false))}</nav>
+              <nav aria-label={t('common.menu')} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">{navList(() => setDrawerOpen(false))}</nav>
               <button
                 type="button"
                 onClick={logout}
-                className="mt-4 flex min-h-12 items-center gap-3 rounded-xl px-4 text-lg font-bold text-red-600 hover:bg-red-50"
+                className="mt-4 flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-base font-bold text-red-600 hover:bg-red-50"
               >
                 <LogOut className="h-5 w-5" aria-hidden="true" /> {t('common.signOut')}
               </button>
-            </div>
-          </div>
-        )}
+        </Drawer>
 
         <main id="main-content" className="min-w-0 flex-1 pb-24 lg:pb-0">
           <div className="flex min-h-full flex-col p-4 sm:p-6 lg:p-8">
-            <div className="flex-1">{children}</div>
+            <PageTransition className="flex-1">{children}</PageTransition>
             <footer className="mt-12 border-t border-neutral-200 pt-6 pb-4">
               <div className="t-body-sm flex flex-col items-center justify-between gap-3 text-neutral-600 sm:flex-row">
                 <span>{t('common.allRights', { year: new Date().getFullYear() })}</span>

@@ -398,3 +398,36 @@ html[lang="ur"] :is([lang="en"], .font-latin, input[type="tel"], input[type="ema
      #B5E39A on #0E4B35   7.6:1  muted text on dark green
    Never: leaf green (#6AB733) as text on white — 2.6:1.
    ========================================================================== */
+
+/* ============================================================================
+   ENTER ANIMATIONS
+   Pages use tailwindcss-animate style classes (animate-in, fade-in,
+   slide-in-from-bottom-4, zoom-in-95). This is a small CSS version of them,
+   so those classes animate without another plugin.
+   ========================================================================== */
+@keyframes rr-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rr-enter-y, 0)) scale(var(--rr-enter-scale, 1));
+  }
+}
+.animate-in { animation: rr-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-in.slide-in-from-bottom-4 { --rr-enter-y: 1rem; }
+.animate-in.slide-in-from-bottom-2 { --rr-enter-y: 0.5rem; }
+.animate-in.zoom-in-95 { --rr-enter-scale: 0.95; }
+
+/* Thin, quiet scrollbar for side menus and panels (Firefox + Chromium). */
+.custom-scrollbar { scrollbar-width: thin; scrollbar-color: var(--neutral-200) transparent; }
+.custom-scrollbar:hover { scrollbar-color: var(--neutral-300) transparent; }
+
+/* Sonner toasts: keep the brand font, including Urdu. */
+[data-sonner-toaster] { font-family: inherit; }
+html[lang="ur"] [data-sonner-toaster] { font-family: var(--font-urdu); }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in, .animate-fade-up, .animate-fade-in,
+  .animate-slide-in-left, .animate-slide-in-right {
+    animation-duration: 0.01ms !important;
+  }
+  html { scroll-behavior: auto; }
+}

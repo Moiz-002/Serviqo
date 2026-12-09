@@ -13,6 +13,7 @@ import { CATEGORIES, CITIES, BUDGET_RANGES, URGENCY_LEVELS } from '@/config/job-
 import { useLanguage } from '@/i18n/LanguageProvider';
 import AutoText from '@/components/i18n/AutoText';
 
+import { useToast } from '@/components/ui/ToastProvider';
 const fieldClass = 'mt-1 w-full rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-base font-normal outline-none focus:border-green-800 focus:ring-4 focus:ring-green-800/10';
 
 function initialForm(job) {
@@ -29,6 +30,7 @@ function initialForm(job) {
 
 export default function EditJobButton({ job, onSaved }) {
   const { t, tCategory, tCity, tUrgency, tBudget } = useLanguage();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(() => initialForm(job));
   const [saving, setSaving] = useState(false);
@@ -59,6 +61,7 @@ export default function EditJobButton({ job, onSaved }) {
       const data = await api.updateJob(job._id, changes);
       onSaved?.(data.job);
       setOpen(false);
+      toast.success(t('toasts.jobUpdated'));
     } catch (err) {
       setError(err.message);
     } finally {

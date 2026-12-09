@@ -451,7 +451,7 @@ export default function AssistantWidget({ raised = false }) {
     <>
       {open && (
         <section
-          className={`fixed end-4 z-[90] flex w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-strong ${
+          className={`fixed end-4 z-[90] flex w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-strong ${
             raised
               ? 'bottom-40 h-[min(36rem,calc(100dvh-11rem))] lg:bottom-20 lg:h-[min(36rem,calc(100dvh-6rem))]'
               : 'bottom-20 h-[min(36rem,calc(100dvh-6rem))]'
@@ -461,7 +461,7 @@ export default function AssistantWidget({ raised = false }) {
           onKeyDown={(event) => { if (event.key === 'Escape') closePanel(); }}
         >
           <header className="flex items-center justify-between gap-2 bg-primary px-4 py-3 text-white">
-            <div className="flex items-center gap-2"><Bot className="h-5 w-5" /><span className="font-black">{t.title}</span></div>
+            <div className="flex items-center gap-2"><Bot className="h-5 w-5" /><span className="font-bold">{t.title}</span></div>
             <div className="flex items-center gap-3">
               <button type="button" onClick={newChat} aria-label={t.newChat} title={t.newChat}><RotateCcw className="h-4 w-4" /></button>
               <button type="button" onClick={closePanel} aria-label={t.minimize} title={t.minimize} className="rounded-lg p-1 hover:bg-white/15"><Minus className="h-5 w-5" /></button>

@@ -43,7 +43,7 @@ const STATUS_STYLES = {
 
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="flex items-center gap-4 rounded-3xl border border-neutral-200 bg-white p-4 sm:p-5">
+    <div className="flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-800">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </span>
@@ -74,14 +74,14 @@ function NextSteps({ worker, bids }) {
 
   if (done === steps.length) {
     return (
-      <section className="flex items-center gap-3 rounded-3xl bg-green-50 p-5 font-bold text-green-800">
+      <section className="flex items-center gap-3 rounded-2xl bg-green-50 p-5 font-bold text-green-800">
         <BadgeCheck className="h-6 w-6 shrink-0" aria-hidden="true" /> {t('worker.dashboard.nextSteps.doneAll')}
       </section>
     );
   }
 
   return (
-    <section aria-labelledby="next-steps-h" className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-7">
+    <section aria-labelledby="next-steps-h" className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id="next-steps-h" className="t-heading-md">{t('worker.dashboard.nextSteps.title')}</h2>
         <p className="font-bold text-green-800">{t('worker.dashboard.nextSteps.body', { done, total: steps.length })}</p>
@@ -153,7 +153,7 @@ function VerifyCard({ worker, onUploaded }) {
   };
 
   return (
-    <section id="verify" aria-labelledby="verify-h" className="scroll-mt-24 rounded-3xl border-2 border-yellow-100 bg-yellow-50 p-5 sm:p-7">
+    <section id="verify" aria-labelledby="verify-h" className="scroll-mt-24 rounded-2xl border-2 border-yellow-100 bg-yellow-50 p-5 sm:p-7">
       <div className="flex items-start gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-yellow-800">
           {inReview ? <Clock className="h-6 w-6" aria-hidden="true" /> : <FileText className="h-6 w-6" aria-hidden="true" />}
@@ -289,7 +289,7 @@ export default function WorkerDashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <div className="space-y-6 lg:col-span-2">
           {/* Jobs for you */}
-          <section id="jobs" aria-labelledby="jobs-h" className="scroll-mt-24 rounded-3xl border border-neutral-200 bg-white">
+          <section id="jobs" aria-labelledby="jobs-h" className="scroll-mt-24 rounded-2xl border border-neutral-200 bg-white">
             <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-5 py-4 sm:px-7">
               <h2 id="jobs-h" className="t-heading-md">{t('worker.dashboard.jobs.title')}</h2>
               <span className="rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">{t('worker.dashboard.jobs.count', { count: openJobs.length })}</span>
@@ -336,7 +336,7 @@ export default function WorkerDashboard() {
           </section>
 
           {/* Hired jobs: work the worker has won, with status, chat and problem reporting */}
-          <section aria-labelledby="hired-h" className="rounded-3xl border border-neutral-200 bg-white">
+          <section aria-labelledby="hired-h" className="rounded-2xl border border-neutral-200 bg-white">
             <div className="border-b border-neutral-200 px-5 py-4 sm:px-7">
               <h2 id="hired-h" className="t-heading-md">{t('hired.title')}</h2>
             </div>
@@ -391,7 +391,7 @@ export default function WorkerDashboard() {
           </section>
 
           {/* My offers */}
-          <section aria-labelledby="offers-h" className="rounded-3xl border border-neutral-200 bg-white">
+          <section aria-labelledby="offers-h" className="rounded-2xl border border-neutral-200 bg-white">
             <div className="border-b border-neutral-200 px-5 py-4 sm:px-7">
               <h2 id="offers-h" className="t-heading-md">{t('worker.dashboard.offers.title')}</h2>
             </div>
@@ -422,7 +422,7 @@ export default function WorkerDashboard() {
         </div>
 
         <aside className="space-y-6">
-          <section className="rounded-3xl bg-green-800 p-6 text-white sm:p-7">
+          <section className="rounded-2xl bg-green-800 p-6 text-white sm:p-7">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-700 text-green-200">
               <Bot className="h-6 w-6" aria-hidden="true" />
             </span>
@@ -433,7 +433,7 @@ export default function WorkerDashboard() {
             </Button>
           </section>
 
-          <section className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-7">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-7">
             <p className="inline-flex items-center gap-2 font-bold text-green-800">
               <Lightbulb className="h-5 w-5" aria-hidden="true" /> {t('worker.dashboard.tip.title')}
             </p>

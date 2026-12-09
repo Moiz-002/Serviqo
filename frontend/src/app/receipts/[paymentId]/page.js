@@ -63,11 +63,11 @@ export default function ReceiptPage({ params }) {
           <Button variant="secondary" size="md" icon={Printer} onClick={() => window.print()}>{t('payments.print')}</Button>
         </div>
 
-        <article className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8 print:border-0 print:shadow-none">
+        <article className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8 print:border-0 print:shadow-none">
           {/* Sandbox and old demo receipts carry a watermark so they never pass as real. */}
           {payment.isSimulated && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <span className="-rotate-[24deg] whitespace-nowrap text-4xl font-black uppercase tracking-widest text-neutral-900/[0.05] sm:text-5xl">
+              <span className="-rotate-[24deg] whitespace-nowrap text-4xl font-bold uppercase tracking-widest text-neutral-900/[0.05] sm:text-5xl">
                 {payment.environment === 'demo' ? t('payments.watermark') : t('payments.watermarkSandbox')}
               </span>
             </div>
@@ -76,7 +76,7 @@ export default function ReceiptPage({ params }) {
           <header className="relative flex items-start justify-between gap-4 border-b border-neutral-200 pb-5">
             <div>
               <Logo href={null} className="h-8" />
-              <h1 className="mt-4 text-2xl font-black text-neutral-900">{t('payments.receiptTitle')}</h1>
+              <h1 className="mt-4 text-2xl font-bold text-neutral-900">{t('payments.receiptTitle')}</h1>
             </div>
             {payment.environment === 'demo' ? <DemoBadge /> : <SafepayBadge environment={payment.environment} />}
           </header>
@@ -84,7 +84,7 @@ export default function ReceiptPage({ params }) {
           <div className={`relative mt-5 flex items-center gap-3 rounded-2xl p-4 ${succeeded ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-800'}`}>
             {succeeded ? <CheckCircle2 className="h-7 w-7" aria-hidden="true" /> : <XCircle className="h-7 w-7" aria-hidden="true" />}
             <div>
-              <p className="text-2xl font-black font-latin">{formatMoney(payment.amount)}</p>
+              <p className="text-2xl font-bold font-latin">{formatMoney(payment.amount)}</p>
               <p className="text-sm font-semibold">
                 {succeeded
                   ? t('payments.statusSucceeded')

@@ -3,7 +3,6 @@ export const CATEGORIES = [
     id: 'electrical',
     name: 'Electrical',
     description: 'Wiring, fixtures, panels, repairs',
-    icon: '⚡',
     skills: [
       'Circuit breaker repair',
       'LED installation',
@@ -21,7 +20,6 @@ export const CATEGORIES = [
     id: 'plumbing',
     name: 'Plumbing',
     description: 'Pipes, leaks, installation, drainage',
-    icon: '🔧',
     skills: [
       'Pipe fitting',
       'Leak detection',
@@ -39,7 +37,6 @@ export const CATEGORIES = [
     id: 'carpentry',
     name: 'Carpentry',
     description: 'Furniture, cabinets, woodwork, repairs',
-    icon: '🪵',
     skills: [
       'Furniture assembly',
       'Custom cabinet making',
@@ -57,7 +54,6 @@ export const CATEGORIES = [
     id: 'cleaning',
     name: 'Cleaning',
     description: 'Deep clean, routine, commercial, move-in/out',
-    icon: '🧹',
     skills: [
       'Deep cleaning',
       'Routine maintenance',
@@ -75,7 +71,6 @@ export const CATEGORIES = [
     id: 'appliance',
     name: 'Appliance Repair',
     description: 'AC, washing machine, fridge, microwave',
-    icon: '📱',
     skills: [
       'Washing machine repair',
       'Refrigerator repair',
@@ -93,7 +88,6 @@ export const CATEGORIES = [
     id: 'hvac',
     name: 'AC & HVAC',
     description: 'Installation, servicing, gas refill, maintenance',
-    icon: '❄️',
     skills: [
       'AC installation',
       'AC servicing',

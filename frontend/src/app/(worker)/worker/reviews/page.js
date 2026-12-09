@@ -85,7 +85,7 @@ export default function WorkerReviewsPage() {
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm text-center">
             <p className="text-sm font-bold text-neutral-500 uppercase tracking-wider">{t('workerReviews.overall')}</p>
-            <h2 className="font-latin text-5xl font-black text-neutral-900 mt-2">{avgRating ? avgRating.toFixed(1) : '—'}</h2>
+            <h2 className="font-latin text-5xl font-bold text-neutral-900 mt-2">{avgRating ? avgRating.toFixed(1) : '—'}</h2>
             <div className="flex justify-center mt-3"><Stars rating={avgRating} /></div>
             <p className="text-sm text-neutral-500 mt-4 font-medium">{t('workerProfile.basedOn', { count: reviews.length })}</p>
           </div>
@@ -132,7 +132,7 @@ export default function WorkerReviewsPage() {
                   </div>
                   {category && (
                     <div className="px-3 py-1 bg-neutral-50 rounded-lg border border-neutral-100 shrink-0">
-                      <span className="text-[10px] font-bold text-neutral-500 uppercase">{tCategory(category)}</span>
+                      <span className="text-xs font-bold text-neutral-500 uppercase">{tCategory(category)}</span>
                     </div>
                   )}
                 </div>

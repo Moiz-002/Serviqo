@@ -12,6 +12,7 @@ import Button from '@/components/ui/Button';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import AutoText from '@/components/i18n/AutoText';
 
+import { useToast } from '@/components/ui/ToastProvider';
 const inputClass = 'w-full rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-base outline-none focus:border-green-800 focus:ring-2 focus:ring-green-100';
 const METHOD_ICONS = { bank: Landmark, jazzcash: Smartphone, easypaisa: Smartphone };
 
@@ -27,6 +28,7 @@ function Field({ id, label, children, hint }) {
 
 export default function WithdrawPanel() {
   const { t, formatMoney, formatDate } = useLanguage();
+  const toast = useToast();
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ method: 'bank', bankName: '', accountTitle: '', accountNumber: '', amount: '' });
@@ -56,6 +58,7 @@ export default function WithdrawPanel() {
     try {
       const result = await api.requestPayout({ ...form, amount });
       setDone(result.payout);
+      toast.success(t('toasts.payoutRequested'));
       setForm((f) => ({ ...f, amount: '' }));
       await load();
     } catch (err) {
@@ -69,10 +72,10 @@ export default function WithdrawPanel() {
   const statusClass = { pending: 'bg-neutral-100 text-neutral-700', completed: 'bg-green-50 text-green-800', rejected: 'bg-red-50 text-red-700' };
 
   return (
-    <section aria-labelledby="withdraw-heading" className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6">
+    <section aria-labelledby="withdraw-heading" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="withdraw-heading" className="text-lg font-black text-neutral-900">{t('payouts.title')}</h2>
+          <h2 id="withdraw-heading" className="text-lg font-bold text-neutral-900">{t('payouts.title')}</h2>
           <p className="mt-1 text-sm text-neutral-600">{t('payouts.subtitle')}</p>
         </div>
         {sandbox && (
@@ -85,15 +88,15 @@ export default function WithdrawPanel() {
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl bg-green-50 p-4">
           <p className="text-sm text-green-900">{t('payouts.available')}</p>
-          <p className="font-latin text-2xl font-black text-green-800">{formatMoney(balance.available)}</p>
+          <p className="font-latin text-2xl font-bold text-green-800">{formatMoney(balance.available)}</p>
         </div>
         <div className="rounded-2xl bg-neutral-50 p-4">
           <p className="text-sm text-neutral-600">{t('payouts.withdrawn')}</p>
-          <p className="font-latin text-xl font-black text-neutral-900">{formatMoney(balance.withdrawn)}</p>
+          <p className="font-latin text-xl font-bold text-neutral-900">{formatMoney(balance.withdrawn)}</p>
         </div>
         <div className="rounded-2xl bg-neutral-50 p-4">
           <p className="text-sm text-neutral-600">{t('payouts.pending')}</p>
-          <p className="font-latin text-xl font-black text-neutral-900">{formatMoney(balance.pending)}</p>
+          <p className="font-latin text-xl font-bold text-neutral-900">{formatMoney(balance.pending)}</p>
         </div>
       </div>
 
@@ -174,7 +177,7 @@ export default function WithdrawPanel() {
         </form>
       )}
 
-      <h3 className="mt-6 text-base font-black text-neutral-900">{t('payouts.history')}</h3>
+      <h3 className="mt-6 text-base font-bold text-neutral-900">{t('payouts.history')}</h3>
       {payouts.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-500">{t('payouts.empty')}</p>
       ) : (
@@ -195,7 +198,7 @@ export default function WithdrawPanel() {
                 </div>
               </div>
               <div className="text-end">
-                <p className="font-latin font-black text-neutral-900">{formatMoney(p.amount)}</p>
+                <p className="font-latin font-bold text-neutral-900">{formatMoney(p.amount)}</p>
                 <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClass[p.status]}`}>{statusLabel[p.status]}</span>
               </div>
             </li>

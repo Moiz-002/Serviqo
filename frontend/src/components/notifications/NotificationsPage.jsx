@@ -138,13 +138,13 @@ export default function NotificationsPage({ role }) {
         <InlineLoadError message={loadError} onRetry={refreshNotifications} />
       )}
 
-      <header className="flex flex-col gap-4 rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <header className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div className="flex items-start gap-4">
           <div className="rounded-2xl bg-primary-subtle p-3 text-primary">
             <Bell className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-black text-neutral-900 sm:text-3xl">{t('notifications.title')}</h1>
+            <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">{t('notifications.title')}</h1>
             <p className="mt-1 text-sm text-neutral-500">
               {unreadCount > 0
                 ? t(unreadCount === 1 ? 'notifications.unreadOne' : 'notifications.unreadMany', { count: unreadCount })
@@ -163,7 +163,7 @@ export default function NotificationsPage({ role }) {
         </button>
       </header>
 
-      <section className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-neutral-100 p-4 sm:px-6">
           {FILTERS.map((item) => (
             <button
@@ -226,11 +226,11 @@ export default function NotificationsPage({ role }) {
                       <span className="flex flex-wrap items-center gap-2">
                         <AutoText
                           as="span"
-                          className={`text-sm ${notification.read ? 'font-semibold text-neutral-700' : 'font-black text-neutral-900'}`}
+                          className={`text-sm ${notification.read ? 'font-semibold text-neutral-700' : 'font-bold text-neutral-900'}`}
                           text={notification.title}
                         />
                         {!notification.read && (
-                          <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
+                          <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
                             {t('notifications.unreadBadge')}
                           </span>
                         )}

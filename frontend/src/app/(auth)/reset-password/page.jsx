@@ -119,7 +119,7 @@ export default function ResetPasswordPage() {
                     dir="ltr"
                     value={otp}
                     onChange={(event) => handleFieldChange('otp', event.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className={`w-full rounded-lg border px-4 py-2.5 tracking-[0.3em] font-mono transition-all ${
+                    className={`w-full rounded-lg border px-4 py-2.5 tracking-wider font-mono transition-all ${
                       errors.otp
                         ? 'border-error bg-error-light text-error'
                         : 'border-border focus:border-border-focus focus:ring-2 focus:ring-border-focus'

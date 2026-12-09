@@ -63,14 +63,14 @@ export default function PublicJobDetailPage() {
   if (isLoading) {
     body = (
       <div className="container-rr grid gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:py-12" aria-busy="true" aria-label={t('common.loading')}>
-        <div className="rr-skeleton h-[28rem] rounded-3xl" />
-        <div className="rr-skeleton h-80 rounded-3xl" />
+        <div className="rr-skeleton h-[28rem] rounded-2xl" />
+        <div className="rr-skeleton h-80 rounded-2xl" />
       </div>
     );
   } else if (loadError || !job) {
     body = (
       <div className="container-rr py-12">
-        <div className="mx-auto max-w-xl rounded-3xl border border-neutral-200 bg-white p-8 text-center">
+        <div className="mx-auto max-w-xl rounded-2xl border border-neutral-200 bg-white p-8 text-center">
           <h1 className="t-heading-lg">{t('jobs.detail.notFound')}</h1>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <Button href="/jobs">{t('jobs.detail.browse')}</Button>
@@ -90,7 +90,7 @@ export default function PublicJobDetailPage() {
       <div className="container-rr py-6 lg:py-10">
         {back}
         <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8">
-          <article className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-8">
+          <article className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 font-bold text-green-800">
                 <CategoryIcon category={job.category} className="h-4 w-4" aria-hidden="true" /> {tCategory(job.category)}
@@ -155,7 +155,7 @@ export default function PublicJobDetailPage() {
             </div>
           </article>
 
-          <aside className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-7 lg:sticky lg:top-28" aria-labelledby={hiredJob ? undefined : 'offer-h'}>
+          <aside className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-7 lg:sticky lg:top-28" aria-labelledby={hiredJob ? undefined : 'offer-h'}>
             {!hiredJob && (
               <>
                 <h2 id="offer-h" className="t-heading-md">{t('jobs.detail.sendOffer')}</h2>

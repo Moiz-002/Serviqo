@@ -34,7 +34,7 @@ const SIZES = {
 
 export const buttonClasses = ({ variant = 'primary', size = 'xl', full = false, className = '' } = {}) =>
   [
-    'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-bold transition-colors disabled:cursor-not-allowed',
+    'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-bold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100 motion-reduce:active:scale-100',
     VARIANTS[variant] || VARIANTS.primary,
     SIZES[size] || SIZES.xl,
     full ? 'w-full' : '',

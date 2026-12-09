@@ -341,7 +341,7 @@ function GuideConversation({ open, onClose, language = 'ur', questions, onTypeIn
               </div>
             </div>
 
-            <div className="rounded-3xl bg-green-50 p-5">
+            <div className="rounded-2xl bg-green-50 p-5">
               <p className={`${language === 'ur' ? 'text-2xl leading-[2.2]' : 'text-xl leading-relaxed'} font-bold text-neutral-900`} aria-live="polite">
                 {promptText}
               </p>
@@ -356,9 +356,9 @@ function GuideConversation({ open, onClose, language = 'ur', questions, onTypeIn
 
             {phase === 'confirm' && readback ? (
               <div className="space-y-4">
-                <div className="rounded-3xl border-2 border-green-800 p-5 text-center">
+                <div className="rounded-2xl border-2 border-green-800 p-5 text-center">
                   <p className="text-sm font-semibold text-neutral-600">{ui.youSaid}</p>
-                  <p className="mt-1 text-2xl font-black text-neutral-900" dir="auto">{readback[language] || readback.ur}</p>
+                  <p className="mt-1 text-2xl font-bold text-neutral-900" dir="auto">{readback[language] || readback.ur}</p>
                   <p className="mt-2 font-bold text-neutral-700">{ui.isRight}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">

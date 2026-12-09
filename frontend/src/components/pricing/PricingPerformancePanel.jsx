@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Target, Gauge, Scale, RefreshCw } from 'lucide-react';
+import { Calculator, Target, Gauge, Scale, RefreshCw } from 'lucide-react';
 import * as api from '@/lib/api';
 
 function formatPercent(value, signed = false) {
@@ -16,7 +16,7 @@ function Stat({ icon: Icon, label, value, hint }) {
         <Icon className="h-4 w-4 text-text-accent" aria-hidden="true" />
         {label}
       </div>
-      <p className="mt-2 text-2xl font-black text-text-primary">{value}</p>
+      <p className="mt-2 text-2xl font-bold text-text-primary">{value}</p>
       {hint && <p className="mt-1 text-xs text-text-secondary">{hint}</p>}
     </div>
   );
@@ -62,7 +62,7 @@ export default function PricingPerformancePanel() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <div className="rounded-2xl bg-green-800 p-2.5 text-white">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
+            <Calculator className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
             <h2 id="pricing-performance-heading" className="text-xl font-bold text-neutral-900">Pricing Advisor accuracy</h2>
@@ -98,7 +98,7 @@ export default function PricingPerformancePanel() {
               <Stat icon={Gauge} label="Within range" value={formatPercent(performance.withinRangeRate)} hint="Accepted bid inside the estimate" />
               <Stat icon={Scale} label="Median error" value={formatPercent(performance.medianAbsoluteError)} hint="Distance from estimate midpoint" />
               <Stat
-                icon={Sparkles}
+                icon={Calculator}
                 label="Customer feedback"
                 value={feedbackTotal.toLocaleString()}
                 hint={`${performance.feedback.about_right} about right · ${performance.feedback.too_low} too low · ${performance.feedback.too_high} too high`}

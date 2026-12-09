@@ -237,10 +237,10 @@ export default function PaymentPanel({ jobId, jobStatus, onPaid }) {
   const enabled = gateway?.enabled !== false;
 
   return (
-    <section aria-labelledby="payment-heading" className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6">
+    <section aria-labelledby="payment-heading" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="payment-heading" className="text-lg font-black text-neutral-900">{t('payments.title')}</h2>
+          <h2 id="payment-heading" className="text-lg font-bold text-neutral-900">{t('payments.title')}</h2>
           <p className="mt-1 text-sm text-neutral-600">{payment ? t('payments.paidOn', { date: paidDate }) : t('payments.subtitle')}</p>
         </div>
         {payment?.environment === 'demo' ? <DemoBadge /> : <SafepayBadge environment={payment?.environment || gateway?.environment} />}

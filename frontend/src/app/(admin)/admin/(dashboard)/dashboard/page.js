@@ -31,7 +31,7 @@ const StatsCard = ({ title, value, note, icon: Icon, colorClass, href }) => {
       </div>
     </div>
   );
-  const cls = 'block bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm hover:shadow-md transition-shadow';
+  const cls = 'block bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm hover:shadow-md transition-shadow';
   return href ? <Link href={href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>;
 };
 
@@ -118,7 +118,7 @@ export default function AdminDashboardPage() {
         <div className="h-8 w-56 animate-pulse rounded-xl bg-neutral-200" />
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="h-32 rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm animate-pulse" />
+            <div key={index} className="h-32 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm animate-pulse" />
           ))}
         </div>
       </div>
@@ -185,7 +185,7 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm">
+        <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-bold text-neutral-900">Latest Jobs</h2>
             <Link href="/admin/jobs" className="text-sm font-bold text-green-800 hover:underline">View all</Link>
@@ -232,7 +232,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm">
+          <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm">
             <h2 className="text-xl font-bold text-neutral-900 mb-6">System Status</h2>
             <div className="space-y-4">
               <StatusRow label="API Server" state={health.api} />
@@ -243,7 +243,7 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="bg-green-900 p-6 rounded-3xl text-white">
+          <div className="bg-green-900 p-6 rounded-2xl text-white">
             <h2 className="text-lg font-bold mb-4 !text-white">Pending Verifications</h2>
             <p className="text-green-100 text-sm mb-6">
               {analytics
@@ -255,7 +255,7 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm">
+          <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm">
             <h2 className="text-lg font-bold mb-2 text-neutral-900">Withdrawals to send</h2>
             <p className="text-neutral-600 text-sm mb-6">
               {analytics

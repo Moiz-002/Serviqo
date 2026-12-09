@@ -8,8 +8,10 @@ import { InlineLoadError, PageDataSkeleton } from '@/components/ui/LoadingStates
 import AutoText from '@/components/i18n/AutoText';
 import { useLanguage } from '@/i18n/LanguageProvider';
 
+import { useToast } from '@/components/ui/ToastProvider';
 export default function WorkerPortfolioPage() {
   const { t } = useLanguage();
+  const toast = useToast();
   const [actionError, setActionError] = useState('');
   const [portfolioItems, setPortfolioItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -46,6 +48,7 @@ export default function WorkerPortfolioPage() {
     try {
       await api.removePortfolioItem(id);
       setPortfolioItems(prev => prev.filter(item => item.id !== id));
+      toast.success(t('toasts.portfolioRemoved'));
     } catch (error) {
       setActionError(error.message || t('portfolio.removeFailed'));
     }
@@ -142,7 +145,7 @@ export default function WorkerPortfolioPage() {
       {/* Upload Modal */}
       {showUploadModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-lg overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
               <h2 className="text-xl font-bold text-neutral-900">{t('portfolio.add')}</h2>
               <button type="button" aria-label={t('common.close')} onClick={() => setShowUploadModal(false)} className="text-neutral-400 hover:text-neutral-600">

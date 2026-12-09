@@ -197,7 +197,7 @@ export default function AnalyticsPage() {
       {loadError && <InlineLoadError message={loadError} onRetry={() => setRefreshToken((value) => value + 1)} />}
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-green-700">Platform insights</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-green-700">Platform insights</p>
           <h1 className="mt-2 text-3xl font-bold text-neutral-900">Analytics &amp; Reporting</h1>
           <p className="mt-2 text-neutral-500">Explore real platform activity for a selected date range.</p>
         </div>
@@ -278,7 +278,7 @@ export default function AnalyticsPage() {
                       <div title={`${day.jobs} jobs on ${day.date}`} className="w-1/2 rounded-t bg-green-500 transition-opacity group-hover:opacity-75" style={{ height: `${Math.max(day.jobs ? 3 : 0, (day.jobs / maxTrendValue) * 100)}%` }} />
                     </div>
                     {(trend.length <= 14 || trend.indexOf(day) % Math.ceil(trend.length / 10) === 0) && (
-                      <span className="whitespace-nowrap text-[9px] text-neutral-400">{formatDate(day.date)}</span>
+                      <span className="whitespace-nowrap text-xs text-neutral-400">{formatDate(day.date)}</span>
                     )}
                   </div>
                 ))}

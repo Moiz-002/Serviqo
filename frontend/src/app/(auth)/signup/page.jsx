@@ -364,7 +364,7 @@ export default function SignupPage() {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => set('role', id)}
-                        className={`flex w-full items-center gap-4 rounded-3xl border-2 p-5 text-start transition-colors ${
+                        className={`flex w-full items-center gap-4 rounded-2xl border-2 p-5 text-start transition-colors ${
                           selected ? 'border-green-500 bg-green-50' : 'border-neutral-300 bg-white hover:bg-neutral-50'
                         }`}
                       >
@@ -385,7 +385,7 @@ export default function SignupPage() {
                   <button
                     type="button"
                     onClick={() => { set('role', 'worker'); voiceAnswers.current = {}; setVoiceMode('details'); }}
-                    className="mt-5 flex w-full items-center gap-4 rounded-3xl bg-green-800 p-5 text-start text-white shadow-lg shadow-green-900/20 transition-colors hover:bg-green-900"
+                    className="mt-5 flex w-full items-center gap-4 rounded-2xl bg-green-800 p-5 text-start text-white shadow-lg shadow-green-900/20 transition-colors hover:bg-green-900"
                   >
                     <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15">
                       <Mic className="h-7 w-7" aria-hidden="true" />

@@ -9,7 +9,7 @@ export default function NotFound() {
   const { t } = useLanguage();
   return (
     <main id="main-content" className="flex min-h-screen items-center justify-center bg-green-50 px-4 py-16">
-      <section className="w-full max-w-xl rounded-3xl border border-neutral-200 bg-white p-7 text-center sm:p-10">
+      <section className="w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-7 text-center sm:p-10">
         <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-50">
           <LogoMark className="h-12 w-12" />
         </span>

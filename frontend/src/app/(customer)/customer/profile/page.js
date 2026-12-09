@@ -23,11 +23,12 @@ import AutoText from '@/components/i18n/AutoText';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { CITIES } from '@/config/job-constants';
 
+import { useToast } from '@/components/ui/ToastProvider';
 export default function CustomerProfilePage() {
   const { t, tCity, formatDate } = useLanguage();
+  const toast = useToast();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -98,8 +99,7 @@ export default function CustomerProfilePage() {
       if (avatarFileRef.current) fd.append('profilePicture', avatarFileRef.current);
       await api.updateUserProfile(fd);
       setIsEditing(false);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      toast.success(t('toasts.profileSaved'));
     } catch (err) {
       setSaveError(err.message || t('customerProfile.saveFailed'));
     } finally {
@@ -115,7 +115,7 @@ export default function CustomerProfilePage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-black text-neutral-900 tracking-tight">{t('customerProfile.title')}</h1>
+          <h1 className="text-3xl font-bold text-neutral-900 tracking-tight">{t('customerProfile.title')}</h1>
           <p className="text-neutral-500 mt-1 font-medium">{t('customerProfile.subtitle')}</p>
         </div>
         {!isEditing ? (
@@ -136,7 +136,7 @@ export default function CustomerProfilePage() {
             <button 
               onClick={handleSave}
               disabled={isSaving}
-              className="flex items-center gap-2 px-8 py-2.5 bg-primary text-primary-fg rounded-xl font-black hover:bg-primary-hover transition-all shadow-lg shadow-primary/20 disabled:opacity-50"
+              className="flex items-center gap-2 px-8 py-2.5 bg-primary text-primary-fg rounded-xl font-bold hover:bg-primary-hover transition-all shadow-lg shadow-primary/20 disabled:opacity-50"
             >
 
               {isSaving ? (
@@ -150,12 +150,6 @@ export default function CustomerProfilePage() {
         )}
       </div>
 
-      {saveSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-5 h-5" />
-          <p className="font-bold text-sm">{t('customerProfile.saved')}</p>
-        </div>
-      )}
       {saveError && (
         <div className="p-4 bg-red-50 border border-red-100 text-red-700 rounded-2xl flex items-center gap-3">
           <AlertCircle className="w-5 h-5" />
@@ -189,7 +183,7 @@ export default function CustomerProfilePage() {
                 </>
               )}
             </div>
-            <h2 className="mt-6 text-xl font-black text-neutral-900">{formData.fullName || '—'}</h2>
+            <h2 className="mt-6 text-xl font-bold text-neutral-900">{formData.fullName || '—'}</h2>
             <p className="text-sm text-neutral-500 font-bold uppercase tracking-widest mt-1">{t('payments.customer')}</p>
             
             {formData.isVerified && (
@@ -202,14 +196,14 @@ export default function CustomerProfilePage() {
 
           <Card className="p-6 border-neutral-200/60 bg-green-900 text-white overflow-hidden relative">
             <div className="absolute top-0 end-0 w-24 h-24 bg-white/5 rounded-full -me-12 -mt-12"></div>
-            <h4 className="font-black text-sm uppercase tracking-widest text-green-300">{t('customerProfile.memberSince')}</h4>
+            <h4 className="font-bold text-sm uppercase tracking-widest text-green-300">{t('customerProfile.memberSince')}</h4>
             <p className="text-white text-lg font-bold mt-1">
               {formData.createdAt ? formatDate(formData.createdAt, { month: 'long', year: 'numeric' }) : '—'}
             </p>
             <div className="mt-6 pt-6 border-t border-white/10 flex justify-between items-center">
               <div>
-                <p className="text-[10px] font-black uppercase text-green-300">{t('customerProfile.jobsPosted')}</p>
-                <p className="text-xl font-black text-white">{formData.jobsPosted}</p>
+                <p className="text-xs font-bold uppercase text-green-300">{t('customerProfile.jobsPosted')}</p>
+                <p className="text-xl font-bold text-white">{formData.jobsPosted}</p>
               </div>
             </div>
           </Card>
@@ -291,7 +285,7 @@ export default function CustomerProfilePage() {
             </div>
 
             <div className="pt-8 border-t border-neutral-100">
-              <h4 className="text-lg font-black text-neutral-900 mb-6 flex items-center gap-2">
+              <h4 className="text-lg font-bold text-neutral-900 mb-6 flex items-center gap-2">
                 <Shield className="w-5 h-5 text-primary" />
                 {t('customerProfile.security')}
               </h4>

@@ -16,6 +16,7 @@ import { ADMIN_NAV_ITEMS } from '@/config/admin-constants';
 import NotificationCenter from '@/components/ui/NotificationCenter';
 import * as api from '@/lib/api';
 import { resetRealtimeSocket } from '@/lib/realtime';
+import PageTransition from '@/components/motion/PageTransition';
 
 export default function AdminDashboardLayout({ children }) {
   const pathname = usePathname();
@@ -117,7 +118,8 @@ export default function AdminDashboardLayout({ children }) {
 
   const NavContent = () => (
     <>
-      <div className="p-4 space-y-1">
+      {/* Only the links scroll, so Logout stays reachable on short screens. */}
+      <div className="custom-scrollbar min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-4">
         {ADMIN_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -125,21 +127,22 @@ export default function AdminDashboardLayout({ children }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
-                isActive 
-                  ? 'bg-neutral-50 text-neutral-600' 
-                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => setIsSidebarOpen(false)}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 transition-colors group ${
+                isActive
+                  ? 'bg-green-50 font-bold text-green-800'
+                  : 'font-medium text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900'
               }`}
             >
-              <Icon className={`w-5 h-5 ${isActive ? 'text-neutral-600' : 'text-neutral-400 group-hover:text-neutral-600'}`} />
-              <span className="font-medium">{item.label}</span>
-              {isActive && <div className="ms-auto w-1.5 h-1.5 rounded-full bg-green-800"></div>}
+              <Icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-green-800' : 'text-neutral-400 group-hover:text-neutral-600'}`} />
+              <span>{item.label}</span>
             </Link>
           );
         })}
       </div>
 
-      <div className="mt-auto p-4 border-t border-neutral-200">
+      <div className="shrink-0 border-t border-neutral-200 p-4">
         <button
           onClick={handleLogout}
           className="flex items-center gap-3 px-4 py-3 w-full text-start text-neutral-600 hover:bg-error-light hover:text-error rounded-xl transition-all duration-200 group"
@@ -189,7 +192,7 @@ export default function AdminDashboardLayout({ children }) {
                 <p className="text-sm font-bold text-neutral-900 leading-none">
                   {adminUser?.name || 'System Admin'}
                 </p>
-                <p className="text-[10px] font-black text-green-700 uppercase tracking-widest mt-1">
+                <p className="text-xs font-bold text-green-700 uppercase tracking-widest mt-1">
                   {adminUser?.role === 'admin' ? 'Super Admin' : 'Admin'}
                 </p>
               </div>
@@ -199,23 +202,23 @@ export default function AdminDashboardLayout({ children }) {
         </div>
       </nav>
 
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="relative flex flex-1">
         {/* Mobile Sidebar Overlay */}
         {isSidebarOpen && (
           <div 
-            className="fixed inset-0 bg-green-900/20 backdrop-blur-sm z-40 lg:hidden animate-fade-in"
+            className="fixed inset-0 z-[55] bg-green-950/45 lg:hidden animate-fade-in"
             onClick={() => setIsSidebarOpen(false)}
           ></div>
         )}
 
         {/* Mobile Sidebar Drawer */}
         <aside className={`
-          fixed inset-y-0 start-0 z-40 w-72 bg-white border-e border-neutral-200 transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col
-          ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+          fixed inset-y-0 start-0 z-[60] w-72 bg-white border-e border-neutral-200 shadow-xl transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden flex flex-col
+          ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}
         `}>
           <div className="flex items-center justify-between p-4 border-b border-neutral-200">
             <div className="flex items-center gap-2">
-              <img src="/brand/logo-mark-reversed.png" alt="" className="w-6 h-6 object-contain" />
+              <img src="/brand/logo-mark.png" alt="" className="w-6 h-6 object-contain" />
               <span className="font-bold text-neutral-900">Admin Panel</span>
             </div>
             <button onClick={() => setIsSidebarOpen(false)} className="p-2 text-neutral-400">
@@ -226,15 +229,15 @@ export default function AdminDashboardLayout({ children }) {
         </aside>
 
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex w-64 flex-col bg-white border-e border-neutral-200 overflow-y-auto shrink-0">
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 flex-col self-start border-e border-neutral-200 bg-white lg:flex">
           {NavContent()}
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-7xl mx-auto">
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+          <PageTransition className="max-w-7xl mx-auto">
             {children}
-          </div>
+          </PageTransition>
           
           {/* Footer inside main content to stick at bottom if content is short */}
           <footer className="mt-12 py-6 border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-neutral-500">
